@@ -16,3 +16,9 @@ jobs:
         run: node test/run-tests.js
       - name: PlantUML parse and round trip
         run: node tests/test-puml.mjs
+      - name: Install Playwright and Chromium
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Parity audit
+        run: node test/audit.mjs
