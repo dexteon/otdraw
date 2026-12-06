@@ -2,6 +2,8 @@
 
 A zero-dependency, single-file OT/ICS topology diagram editor — map industrial control systems, present attack paths, ingest real configs.
 
+**Try it live in your browser, no install:** [cyberautomations.com/tools/otdraw](https://cyberautomations.com/tools/otdraw?utm_source=github&utm_medium=readme&utm_campaign=otdraw)
+
 ![OTDraw demo](docs/demo.gif)
 
 ## Features
