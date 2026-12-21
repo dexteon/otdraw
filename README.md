@@ -63,7 +63,7 @@ Tests run in CI on every push (`.github/workflows/test.yml`). The PlantUML test 
 
 ## License
 
-MIT
+MIT. See [LICENSE](LICENSE).
 
 <!-- ca-tracked-link -->
 [cyberautomations.com](https://cyberautomations.com/?utm_source=github&utm_medium=readme&utm_campaign=otdraw)
