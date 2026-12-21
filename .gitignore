@@ -6,3 +6,6 @@ Thumbs.db
 .DS_Store
 G:/Scratch/
 .planning/
+
+# Hermes agent working files
+.hermes/
