@@ -263,6 +263,15 @@ check('drag: a zone does not pick up shapes it passes over', () => {
   assert.ok(t.run("nodeById('n1').x") > 1300);
   assert.ok(t.run("zoneById('z2').x") > 1300, 'the inner zone was left behind');
 });
+check('connect tool: click one shape, then another', () => {
+  const t = open(doc([node('n1', 0, 0), node('n2', 300, 0)]));
+  t.run("setTool('connect')");
+  t.down(50, 30, { nodeg: 'n1' }); t.up(50, 30, { nodeg: 'n1' });
+  t.down(350, 30, { nodeg: 'n2' }); t.up(350, 30, { nodeg: 'n2' });
+  assert.strictEqual(t.run('state.edges.length'), 1);
+  t.down(50, 30, { nodeg: 'n1' }); t.up(50, 30, { nodeg: 'n1' }); t.key('Escape');
+  assert.strictEqual(t.run('connectFrom'), null);
+});
 /* ---------- drawing and export ---------- */
 function lzwDecode(min, bytes) {
   const CLEAR = 1 << min, EOI = CLEAR + 1, out = []; let size = min + 1, dict = [], prev = null, acc = 0, bits = 0;

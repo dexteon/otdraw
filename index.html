@@ -453,7 +453,7 @@ function addZone(x,y,w,h,label,color,kind){
   state.zones.push(z);commit();select({type:'zone',id:z.id});renderAll();return z;
 }
 function addEdge(aId,bId){
-  if(aId===bId)return;
+  if(aId===bId||!nodeById(aId)||!nodeById(bId))return;
   if(state.edges.some(e=>(e.a===aId&&e.b===bId)||(e.a===bId&&e.b===aId)))return;
   state.edges.push({id:'e'+(eid++),a:aId,b:bId,dash:'solid',mode:'straight',anim:false,label:''});
   commit();renderAll();
@@ -1067,6 +1067,7 @@ $('#pDuplicate').onclick=duplicateSelection;
 /* ===================== tools ===================== */
 function setTool(t){
   tool=t;
+  if(connectFrom)cancelConnect();
   document.querySelectorAll('#tools button').forEach(b=>b.classList.toggle('active',b.dataset.tool===t));
   svg.className.baseVal='tool-'+t;
 }
@@ -1115,7 +1116,7 @@ svg.addEventListener('pointerdown',ev=>{
     const ng=ev.target.closest('g.nodeg');
     if(ng){
       if(connectFrom&&connectFrom!==ng.dataset.id){finishConnect(ng.dataset.id);}
-      else if(!connectFrom){connectFrom=ng.dataset.id;}
+      else if(!connectFrom){startConnect(ng.dataset.id,pt);}
     }
     return;
   }
@@ -1152,6 +1153,7 @@ function startConnect(fromId,pt){
   g.appendChild(el('line',{id:'tmpline',x1:pt.x,y1:pt.y,x2:pt.x,y2:pt.y,stroke:'#7dd3fc','stroke-width':1.8,'stroke-dasharray':'5 4'}));
   gT.appendChild(g);
 }
+function cancelConnect(){connectFrom=null;gT.innerHTML='';}
 function finishConnect(toId){
   if(connectFrom&&toId&&toId!==connectFrom)addEdge(connectFrom,toId);
   connectFrom=null;gT.innerHTML='';
@@ -1203,7 +1205,8 @@ window.addEventListener('pointerup',ev=>{
     const portEl=ev.target.closest&&ev.target.closest('.port');
     if(portEl&&portEl.dataset.node!==connectFrom)finishConnect(portEl.dataset.node);
     else if(ng&&ng.dataset.id!==connectFrom)finishConnect(ng.dataset.id);
-    else{connectFrom=null;gT.innerHTML='';}
+    else if(ng&&tool==='connect'){/* first click: wait for the second shape */}
+    else cancelConnect();
     return;
   }
   if(zoneDraw){
@@ -1265,7 +1268,7 @@ window.addEventListener('keydown',ev=>{
   else if(k==='g')toggleGrid();
   else if(k==='j')toggleJourney();
   else if(ev.key==='Delete'||ev.key==='Backspace')deleteSelection();
-  else if(ev.key==='Escape'){sel=null;hideProps();hideEditor();renderAll();}
+  else if(ev.key==='Escape'){cancelConnect();sel=null;hideProps();hideEditor();renderAll();}
 });
 window.addEventListener('keyup',ev=>{if(ev.code==='Space')spaceHeld=false;});
 function toggleGrid(){
