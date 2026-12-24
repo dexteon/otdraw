@@ -113,6 +113,12 @@ const rich = () => doc(
   [node('n1', 100, 100, { type: 'firewall', label: 'fw-ind-01', color: '#f87171' }), node('n2', 300, 100, { type: 'hmi', label: 'Panel', meta: { note: '', 'a very long detail name here': 'v' } }), node('n3', 700, 400, { type: 'motor', label: 'M1 "north" <b> C:\\new' })],
   [edge('e1', 'n1', 'n2', { dash: 'sneakernet', mode: 'curve', label: 'usb' }), edge('e2', 'n2', 'n3', { dash: 'dotted', mode: 'ortho', anim: true })],
   [zone('z1', 60, 60, 420, 200, { color: '#fb923c' }), zone('z2', 600, 350, 400, 220, { kind: 'swimlane', lanes: ['A', 'B'], orient: 'v' })]);
+check('puml: block comments are skipped, and nothing after them is', () => {
+  const t = open(doc([]));
+  const p = t.json(JSON.stringify("/' one line '/\ncomponent A\n/' many\ncomponent Hidden\n'/\ncomponent B\n' plain comment\nA --> B : the 'main' link").replace(/^/, 'pumlParse(') + ')');
+  assert.deepStrictEqual(p.nodes.map(n => n.label), ['A', 'B']);
+  assert.strictEqual(p.edges[0].label, "the 'main' link");
+});
 /* ---------- ingest ---------- */
 check('ingest: devices in different groups do not sit on top of each other', () => {
   const t = open(doc([]));

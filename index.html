@@ -2412,34 +2412,10 @@ function pumlStripCreole(s){
     .trim();
 }
 function normalizeLines(text){
-  const out=[];
-  const raw=String(text||'').split(/\r?\n/);
-  let inBlock=false;
-  for(let line of raw){
-    if(inBlock){
-      const end=line.indexOf("'/");
-      if(end>=0){inBlock=false;line=line.slice(end+2);}else continue;
-    }
-    const bs=line.indexOf("'/");
-    if(bs>=0){
-      const rest=line.slice(bs+2);
-      const end=rest.indexOf("'/");
-      if(end>=0)line=line.slice(0,bs)+rest.slice(end+2);
-      else{line=line.slice(0,bs);inBlock=true;}
-    }
-    /* strip ' line comment: skip quotes — find ' outside double-quoted segments */
-    let inQ=false,cut=-1;
-    for(let i=0;i<line.length;i++){
-      const ch=line[i];
-      if(ch==='"'){inQ=!inQ;continue;}
-      if(ch==="'"&&!inQ&&/\s'/.test(line.slice(Math.max(0,i-1),i+1)||" '")){cut=i;break;}
-      if(ch==="'"&&!inQ&&(i===0||/\s/.test(line[i-1]))){cut=i;break;}
-    }
-    if(cut>=0)line=line.slice(0,cut);
-    line=line.trim();
-    if(line.trim())out.push(line.trim());
-  }
-  return out;
+  return String(text||'')
+    .replace(/\/'[\s\S]*?(?:'\/|$)/g,' ')      /* block comment, or an unclosed one to the end */
+    .split(/\r?\n/).map(l=>l.trim())
+    .filter(l=>l&&!l.startsWith("'"));
 }
 function pumlGuessType(label){
   const s=(label||'').toLowerCase();
