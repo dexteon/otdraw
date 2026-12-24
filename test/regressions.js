@@ -114,6 +114,18 @@ const rich = () => doc(
   [edge('e1', 'n1', 'n2', { dash: 'sneakernet', mode: 'curve', label: 'usb' }), edge('e2', 'n2', 'n3', { dash: 'dotted', mode: 'ortho', anim: true })],
   [zone('z1', 60, 60, 420, 200, { color: '#fb923c' }), zone('z2', 600, 350, 400, 220, { kind: 'swimlane', lanes: ['A', 'B'], orient: 'v' })]);
 /* ---------- ingest ---------- */
+check('ingest: devices in different groups do not sit on top of each other', () => {
+  const t = open(doc([]));
+  const f = t.json("buildIngestNodes({assets:['S1','S1','S2','S2','S3',''].map((g,i)=>({name:'d'+i,type:'',ip:'10.0.0.'+i,group:g,mappedType:'server'}))})");
+  assert.ok(distinct(f.nodes.map(n => n.x + ',' + n.y)), f.nodes.map(n => n.x + ',' + n.y).join(' '));
+  for (let i = 0; i < f.zones.length; i++) for (let j = i + 1; j < f.zones.length; j++) {
+    const a = f.zones[i], b = f.zones[j];
+    assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, 'zones overlap');
+  }
+  const inside = (n, z) => n.x >= z.x && n.y >= z.y && n.x + 104 <= z.x + z.w && n.y + 74 <= z.y + z.h;
+  assert.deepStrictEqual(f.nodes.map(n => f.zones.filter(z => inside(n, z)).map(z => z.label).join()), ['S1', 'S1', 'S2', 'S2', 'S3', '']);
+  assert.strictEqual(f.nodes[1].meta.ip, '10.0.0.1');
+});
 /* ---------- pointer and keys ---------- */
 /* ---------- drawing and export ---------- */
 function lzwDecode(min, bytes) {

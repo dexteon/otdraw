@@ -2132,10 +2132,8 @@ function parseRunningConfig(text){
 }
 function mapAssetType(type){
   const t=String(type||'').toLowerCase();
-  if(t==='router')return'router';
-  if(t==='firewall')return'firewall';
-  if(t==='switch')return'switch';
-  if(t==='server'||t==='server, web')return'server';
+  if(Object.hasOwn(TYPES,t))return t;
+  if(t==='server, web')return'server';
   return'workstation';
 }
 function parseAssetsJSON(doc){
@@ -2219,13 +2217,14 @@ function buildIngestNodes(parsed,opts){
     zones.push(z);zoneByLabel.set(label,z);
     return z;
   };
-  let nn=0;
+  let nn=0,total=0;const loose=[];
   const addNode=(label,type,group)=>{
     const z=zoneFor(group);
     const perRow=4,spacing=200;
     const x=100+(nn%perRow)*spacing+ (z?0:0),y=100+Math.floor(nn/perRow)*spacing;
-    const n={id:'in'+(nn++),label,type,x,y,color:SWATCHES[0],meta:{},fx:{}};
-    if(z){n.x=z.x+40+((z.__count||0)%3)*160;n.y=z.y+50+Math.floor((z.__count||0)/3)*130;z.__count=(z.__count||0)+1;
+    const n={id:'in'+(total++),label,type,x,y,color:SWATCHES[0],meta:{},fx:{}};
+    if(!z){nn++;loose.push(n);}
+    else{z.__nodes=z.__nodes||[];z.__nodes.push(n);n.x=z.x+40+((z.__count||0)%3)*160;n.y=z.y+50+Math.floor((z.__count||0)/3)*130;z.__count=(z.__count||0)+1;
       z.w=Math.max(z.w,n.x-z.x+140);z.h=Math.max(z.h,n.y-z.y+110);}
     nodes.push(n);
     return n;
@@ -2242,9 +2241,19 @@ function buildIngestNodes(parsed,opts){
       if(a&&b)edges.push({id:'ie'+edges.length,a:a.id,b:b.id,dash:'solid',mode:'curve',anim:false,label:''});
     }
   }else if(parsed.assets){
-    for(const a of parsed.assets)addNode(a.name,a.mappedType,a.group);
+    for(const a of parsed.assets){const n=addNode(a.name,a.mappedType,a.group);if(a.ip)n.meta.ip=a.ip;}
   }
-  for(const z of zones)delete z.__count;
+  /* zones are filled at 0,0 above; now set them out in rows, with ungrouped nodes below */
+  let zx=40,zy=40,rowH=0;
+  for(const z of zones){
+    z.w=Math.max(z.w,z.label.length*6.6+50);
+    if(zx>40&&zx+z.w>1800){zx=40;zy+=rowH+60;rowH=0;}
+    z.x=zx;z.y=zy;
+    for(const n of z.__nodes){n.x+=zx;n.y+=zy;}
+    zx+=z.w+60;rowH=Math.max(rowH,z.h);
+    delete z.__count;delete z.__nodes;
+  }
+  if(zones.length)for(const n of loose)n.y+=zy+rowH;
   return{nodes,edges,zones};
 }
 function guessDeviceType(hostname){
