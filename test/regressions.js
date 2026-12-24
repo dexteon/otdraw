@@ -190,6 +190,13 @@ check('puml: odd stereotype names do not break the shape type', () => {
   const t = open(doc([]));
   assert.strictEqual(t.run("typeof pumlParse('component X <<constructor>>').nodes[0].type"), 'string');
 });
+check('puml: a very long line is skipped quickly', () => {
+  const t = open(doc([]));
+  t.ctx.__text = 'component A\nA' + '-'.repeat(40000) + '\ncomponent "' + '<'.repeat(100000) + '" as b\ncomponent C';
+  const start = Date.now(), p = t.json('pumlParse(__text)');
+  assert.ok(Date.now() - start < 1000, 'took ' + (Date.now() - start) + ' ms');
+  assert.deepStrictEqual([p.nodes.length, p.warnings.length], [2, 2]);
+});
 check('puml: long flow labels do not overlap in the layout', () => {
   const t = open(doc([]));
   t.run("doPumlImport('package P {\\nboundary \"A very long boundary label for this step\" as a\\nboundary \"Another very long boundary label here\" as b\\n}')");

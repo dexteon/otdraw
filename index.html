@@ -2385,7 +2385,7 @@ function applyIngest(parsed,mode){
   if(m)m.style.display='none';
   toast('Ingested '+frag.nodes.length+' nodes ('+mode+')');
 }
-const MAX_PUML_DEPTH=64;
+const MAX_PUML_DEPTH=64,MAX_PUML_LINE=5000;
 const PUML_STEREOTYPE_MAP={
   database:'database',node:'server',cloud:'cloud',actor:'person',queue:'server',
   artifact:'document',boundary:'process',control:'plc',entity:'rtu',
@@ -2519,6 +2519,7 @@ function pumlParse(text){
   if(/\bskinparam\s+linetype\s+ortho\b/i.test(text)||/\btop\s+to\s+bottom\s+direction\b/i.test(text)||/\bleft\s+to\s+right\s+direction\b/i.test(text)){ortho=true;}
   const BLOCK_KEYWORDS=['cloud','folder','rectangle','frame','node','stack','package','database','component'];
   for(const line of normalizeLines(text)){
+    if(line.length>MAX_PUML_LINE){warnings.push('line of '+line.length+' characters skipped');continue;}
     /* skip directives & noise (collected as warnings later if unrecognized) */
     if(/^(skinparam|title|caption|note|legend|endlegend|!include|!define|!enddef|hide|remove|allowmixing|@startuml|@enduml|startuml|enduml)\b/i.test(line)){continue;}
     /* package block (explicit keyword) */
