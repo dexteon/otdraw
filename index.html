@@ -2505,7 +2505,7 @@ function pumlParse(text){
   const BLOCK_KEYWORDS=['cloud','folder','rectangle','frame','node','stack','package','database','component'];
   for(const line of normalizeLines(text)){
     /* skip directives & noise (collected as warnings later if unrecognized) */
-    if(/^(skinparam|title|caption|note\s|legend|endlegend|!include|!define|!enddef|hide|remove|allowmixing|@startuml|@enduml|startuml|enduml)/i.test(line)){continue;}
+    if(/^(skinparam|title|caption|note|legend|endlegend|!include|!define|!enddef|hide|remove|allowmixing|@startuml|@enduml|startuml|enduml)\b/i.test(line)){continue;}
     /* package block (explicit keyword) */
     const pkgM=line.match(/^package\s+(?:"([^"]*)"|([A-Za-z0-9_]+))\s*(?:as\s+([A-Za-z0-9_]+))?\s*(?:#\S+)?\s*\{(.*)$/i);
     if(pkgM){

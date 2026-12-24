@@ -138,6 +138,11 @@ check('puml: an alias after an unquoted name is used', () => {
   assert.deepStrictEqual(p.nodes.map(n => n.alias + '=' + n.label), ['web=Web', 'db=Main DB']);
   assert.strictEqual(p.warnings.length, 0);
 });
+check('puml: names that start with a directive word are not dropped', () => {
+  const t = open(doc([]));
+  const p = t.json("pumlParse('component X as title_srv\\ncomponent Y\\ntitle_srv --> Y\\ntitle My plan')");
+  assert.strictEqual(p.edges.length, 1); assert.strictEqual(p.warnings.length, 0);
+});
 /* ---------- ingest ---------- */
 check('ingest: devices in different groups do not sit on top of each other', () => {
   const t = open(doc([]));
