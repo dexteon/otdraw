@@ -369,6 +369,12 @@ check('export: a link that has to go round the outside is drawn, and the diagram
   for (const f of ['exportSVG', 'exportPuml']) t.run(f + '()');
   assert.strictEqual(t.downloads.length, 2);
 });
+check('puml: text with more items than a file may hold changes nothing', () => {
+  const t = open(doc([node('n1', 0, 0)]));
+  t.ctx.__text = Array.from({ length: 20001 }, (_, i) => 'component N' + i).join('\n');
+  assert.throws(() => t.run('doPumlImport(__text)'), /too many/);
+  assert.strictEqual(t.run('state.nodes.length'), 1);
+});
 function lzwDecode(min, bytes) {
   const CLEAR = 1 << min, EOI = CLEAR + 1, out = []; let size = min + 1, dict = [], prev = null, acc = 0, bits = 0;
   const reset = () => { dict = []; for (let i = 0; i < CLEAR; i++) dict[i] = [i]; dict[CLEAR] = dict[EOI] = null; size = min + 1; prev = null; };

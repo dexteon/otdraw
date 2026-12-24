@@ -3156,6 +3156,8 @@ function pumlLayout(parsed,opts){
 function doPumlImport(text,opts){
   const live=!!(opts&&opts.live);
   const parsed=pumlParse(text);
+  /* a diagram over the limit would be saved and then refused on the next load */
+  if(parsed.nodes.length+parsed.edges.length+parsed.zones.length>MAX_ELEMENTS)throw new Error('too many items for one diagram (max '+MAX_ELEMENTS+'), nothing was changed');
   if(parsed.warnings.length){
     toast(parsed.warnings.length+' warning(s) — see console');
     console.warn('puml warnings:',parsed.warnings);
@@ -3214,7 +3216,7 @@ function openPumlModal(){
         const p=pumlParse(txt);
         p.warnings=p.warnings.filter(w=>!w.includes('BackgroundColor')&&!w.includes('BorderColor')&&!w.includes('skinparam node')&&!w.includes('top to bottom'));
         showCounts(p);
-      }catch(e){statusEl.textContent='Parse error: '+e.message;statusEl.style.color='#f87171';}
+      }catch(e){statusEl.textContent='Not applied: '+e.message;statusEl.style.color='#f87171';}
       finally{applying=false;}
     }
     ta.oninput=()=>{
