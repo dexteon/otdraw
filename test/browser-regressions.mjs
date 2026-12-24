@@ -81,6 +81,11 @@ await check('opening the PlantUML panel changes nothing', null, async p => {
   const b = await p.evaluate(() => serialize());
   return a === b ? '' : 'types now ' + JSON.parse(b).nodes.map(n => n.type).join();
 });
+await check('the PlantUML text box fills the panel and shows its example', null, async p => {
+  await p.click('#btnPuml'); await p.waitForTimeout(400);
+  const r = await p.evaluate(() => { const t = document.querySelector('#pumlPaste'); return [t.offsetHeight, t.placeholder.includes('@enduml')]; });
+  return r[0] > 300 && r[1] ? '' : r.join();
+});
 await check('typing in the PlantUML panel, then undo, updates the text', null, async p => {
   await p.click('#btnPuml');
   await p.waitForTimeout(400);
@@ -92,8 +97,9 @@ await check('typing in the PlantUML panel, then undo, updates the text', null, a
   return mid === 'PLC-999/plc' && end === 'PLC-101 false' ? '' : mid + ' then ' + end;
 });
 await check('rename in the panel, click away, reload', null, async p => {
+  await p.waitForTimeout(500); /* let the save made at startup finish first */
   await p.evaluate(() => { select({ type: 'node', id: 'n1' }); });
-  await p.fill('#pLabel', 'Renamed'); await p.mouse.click(600, 760); await p.waitForTimeout(600); await p.reload();
+  await p.fill('#pLabel', 'Renamed'); await p.mouse.click(180, 62); await p.waitForTimeout(600); await p.reload();
   const l = await p.evaluate(() => state.nodes[0].label);
   return l === 'Renamed' ? '' : 'label is ' + l;
 });
