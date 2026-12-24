@@ -150,6 +150,12 @@ check('ingest: a quoted CSV field may hold a line break', () => {
   assert.strictEqual(r.warnings.length, 0);
   assert.strictEqual(r.assets[0].mappedType, 'plc');
 });
+check('ingest: warning text from a file is escaped in the preview', () => {
+  const t = open(doc([]));
+  t.ctx.document.createElement = () => { const d = {}; Object.defineProperty(d, 'textContent', { set(v) { d.innerHTML = String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;'); } }); return d; };
+  t.run("renderPreview(parseAssetsCSV('name\\n=<img src onerror=a()>'),'csv')");
+  assert.ok(!t.get('#igPreview').innerHTML.includes('<img'), 'markup reached innerHTML');
+});
 /* ---------- pointer and keys ---------- */
 /* ---------- drawing and export ---------- */
 function lzwDecode(min, bytes) {
