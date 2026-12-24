@@ -55,7 +55,28 @@ check('autosave: the user is told when the browser refuses the save', () => {
   t.run("addNode('plc',100,100)"); t.flush();
   assert.ok(/save/i.test(t.get('#toast').textContent), 'no message shown');
 });
+check('label panel: a rename followed by a click on empty canvas is committed', () => {
+  const t = open(doc([node('n1', 0, 0)])); t.flush();
+  t.run("select({type:'node',id:'n1'})");
+  t.get('#pLabel').value = 'Renamed'; t.el('#pLabel', 'input');
+  t.down(700, 500, {}); t.el('#pLabel', 'blur'); t.up(700, 500, {}); t.flush();
+  assert.strictEqual(JSON.parse(t.store.get(KEY)).nodes[0].label, 'Renamed');
+});
+
 /* ---------- undo history ---------- */
+check('undo: one undo too many does not lose the next undo step', () => {
+  const t = open(doc([node('n1', 0, 0)]));
+  t.run('undo()'); t.run("addNode('plc',100,100)"); t.run('undo()');
+  assert.strictEqual(t.run('state.nodes.length'), 1);
+});
+check('undo: leaving the label box unchanged keeps the redo list', () => {
+  const t = open(doc([node('n1', 0, 0)]));
+  t.run("addNode('plc',100,100)"); t.run('undo()');
+  t.run("select({type:'node',id:'n1'})"); t.el('#pLabel', 'blur');
+  t.run('redo()');
+  assert.strictEqual(t.run('state.nodes.length'), 2);
+});
+
 /* ---------- ids ---------- */
 /* ---------- PlantUML panel ---------- */
 const rich = () => doc(
