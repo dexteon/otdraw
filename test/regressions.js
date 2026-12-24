@@ -126,6 +126,18 @@ check('ingest: devices in different groups do not sit on top of each other', () 
   assert.deepStrictEqual(f.nodes.map(n => f.zones.filter(z => inside(n, z)).map(z => z.label).join()), ['S1', 'S1', 'S2', 'S2', 'S3', '']);
   assert.strictEqual(f.nodes[1].meta.ip, '10.0.0.1');
 });
+check('ingest: merge links a new device to one already on the canvas', () => {
+  const t = open(doc([node('n1', 0, 0, { label: 'CORE' })]));
+  t.run("applyIngest({devices:[{hostname:'CORE',interfaces:[]},{hostname:'NEW',interfaces:[]}],links:[{from:'NEW',to:'CORE'}]},'merge')");
+  assert.strictEqual(t.run('state.nodes.length'), 2); assert.strictEqual(t.run('state.edges.length'), 1);
+  t.run("applyIngest({devices:[{hostname:'CORE',interfaces:[]},{hostname:'NEW',interfaces:[]}],links:[{from:'NEW',to:'CORE'}]},'merge')");
+  assert.strictEqual(t.run('state.edges.length'), 1);
+});
+check('ingest: merging the same assets again adds no empty zones', () => {
+  const t = open(doc([])); const go = "applyIngest({assets:[{name:'A',type:'',ip:'',group:'S',mappedType:'server'}]},'merge')";
+  t.run(go); t.run(go);
+  assert.strictEqual(t.run('state.zones.length'), 1);
+});
 /* ---------- pointer and keys ---------- */
 /* ---------- drawing and export ---------- */
 function lzwDecode(min, bytes) {

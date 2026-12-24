@@ -2353,24 +2353,25 @@ function applyIngest(parsed,mode){
     state.nodes=frag.nodes;state.edges=frag.edges;state.zones=frag.zones;
   }else{
     const norm=s=>String(s||'').trim().toLowerCase();
-    const existing=new Set(state.nodes.map(n=>norm(n.label)));
+    const existing=new Map(state.nodes.map(n=>[norm(n.label),n.id]));
+    const added=[];
     const idMap=new Map();
     restoreIds();
     /* put the new items under what is already there, so a second merge does not land on the first */
     const dy=state.nodes.length||state.zones.length?contentBounds().maxY+80:0;
     for(const n of frag.nodes){
       const nk=norm(n.label);
-      if(existing.has(nk))continue;
-      existing.add(nk);
+      if(existing.has(nk)){idMap.set(n.id,existing.get(nk));continue;}
       const id='n'+(nid++);
+      existing.set(nk,id);added.push(n);
       idMap.set(n.id,id);
       state.nodes.push({...n,id,y:n.y+dy});
     }
     for(const e of frag.edges){
       const a=idMap.get(e.a),b=idMap.get(e.b);
-      if(a&&b)state.edges.push({...e,id:'e'+(eid++),a,b});
+      if(a&&b&&a!==b&&!state.edges.some(o=>(o.a===a&&o.b===b)||(o.a===b&&o.b===a)))state.edges.push({...e,id:'e'+(eid++),a,b});
     }
-    for(const z of frag.zones)state.zones.push({...z,id:'z'+(zid++),y:z.y+dy});
+    for(const z of frag.zones)if(added.some(n=>inZone(n.x+nodeW(n)/2,n.y+nodeH(n)/2,z)))state.zones.push({...z,id:'z'+(zid++),y:z.y+dy});
   }
   sel=null;hideProps();
   restoreIds();
