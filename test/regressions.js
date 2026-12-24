@@ -412,6 +412,10 @@ check('messages: the timer of an earlier message does not hide a later one', () 
   const had = t.run('var __n=0;var __c=clearTimeout;clearTimeout=id=>{__n++;__c(id)};toast("one");toast("two");__n');
   assert.ok(had >= 2);
 });
+check('boot: a second unreadable save does not replace the first backup', () => {
+  const t = load({ storage: { [KEY]: '{second', [KEY + '.bak']: '{first' } }); t.flush();
+  assert.ok(['{first', '{second'].every(v => [...t.store.values()].includes(v)), [...t.store.keys()].join());
+});
 function lzwDecode(min, bytes) {
   const CLEAR = 1 << min, EOI = CLEAR + 1, out = []; let size = min + 1, dict = [], prev = null, acc = 0, bits = 0;
   const reset = () => { dict = []; for (let i = 0; i < CLEAR; i++) dict[i] = [i]; dict[CLEAR] = dict[EOI] = null; size = min + 1; prev = null; };

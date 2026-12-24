@@ -3384,7 +3384,11 @@ function pumlRoundTrip(text){
     catch(e){
       console.warn('saved diagram could not be opened',e);
       /* the sample is about to be autosaved over it, so put the original aside first */
-      try{localStorage.setItem(LS_KEY+'.bak',raw);toast('The saved diagram could not be opened. A copy is kept in this browser as '+LS_KEY+'.bak');}
+      try{
+        let key=LS_KEY+'.bak',i=1;
+        for(let old;(old=localStorage.getItem(key))!=null&&old!==raw;)key=LS_KEY+'.bak'+(++i);   /* keep an earlier copy */
+        localStorage.setItem(key,raw);toast('The saved diagram could not be opened. A copy is kept in this browser as '+key);
+      }
       catch(e2){autosaveOff=true;toast('The saved diagram could not be opened. Autosave is off so it is not overwritten.');}
     }
   }
