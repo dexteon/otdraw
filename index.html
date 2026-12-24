@@ -364,6 +364,7 @@ let snapOn=true;
 let undoStack=[],redoStack=[],lastSnap='';
 let tweenRAF=null;
 let sneakTimer=null;
+let afterHistory=()=>{};   /* set by the PlantUML panel to refresh its text after undo and redo */
 let saveTimer=null,autosaveOff=false,saveWarned=false;
 const $=q=>document.querySelector(q);
 const svg=$('#canvas'),gZ=$('#gZones'),gE=$('#gEdges'),gN=$('#gNodes'),gT=$('#gTemp'),gU=$('#gUI'),worldG=$('#worldG');
@@ -411,14 +412,14 @@ function undo(){
   redoStack.push(lastSnap);
   lastSnap=undoStack.pop();
   try{state=JSON.parse(lastSnap);}catch(e){console.error('undo parse failed',e);return;}
-  restoreIds();renderAll();saveSoon();
+  restoreIds();renderAll();saveSoon();afterHistory();
 }
 function redo(){
   if(!redoStack.length)return;
   undoStack.push(lastSnap);
   lastSnap=redoStack.pop();
   try{state=JSON.parse(lastSnap);}catch(e){console.error('redo parse failed',e);return;}
-  restoreIds();renderAll();saveSoon();
+  restoreIds();renderAll();saveSoon();afterHistory();
 }
 function restoreIds(){
   nid=nextId(state.nodes,'n');eid=nextId(state.edges,'e');zid=nextId(state.zones,'z');
@@ -2902,7 +2903,10 @@ function layeredLayout(nodes,edges,opts){
   }
   return{positions,zoneRects};
 }
-function pumlLayout(parsed){
+/* what the text form of a node reads back as: tells an edited line from an untouched one */
+function pumlReadBack(n){return pumlParse(pumlSerialize({nodes:[n],edges:[],zones:[]})).nodes[0];}
+function pumlLayout(parsed,opts){
+  const keep=!!(opts&&opts.keep);   /* live edit: reuse what is already on the canvas */
   const NWL=NW+20,NHL=NH+20,ZONE_GAP=60,PAD=24,LABEL=30;
   const nodes=[],edges=[],zones=[];
   const idBase=Math.max(state.nodes.length+state.edges.length+state.zones.length,1000);
@@ -2921,7 +2925,15 @@ function pumlLayout(parsed){
      one and re-running auto-layout on it — otherwise every live-typed edit in the
      PUML panel would silently discard dragged layouts (state.nodes here is still
      the pre-import state; doPumlImport hasn't overwritten it yet). */
-  const prevById=new Map(state.nodes.map(n=>[n.id,n]));
+  const prevById=new Map(keep?state.nodes.map(n=>[n.id,n]):[]);
+  const prevZones=new Map(keep?state.zones.map(z=>[pumlSanitizeAlias('z_'+z.id),z]):[]);
+  /* a kept node only stays where it is while it is still in the same package */
+  const stays=new Set();
+  for(const n of parsed.nodes){
+    const prev=prevById.get(n.alias);if(!prev)continue;
+    const own=pumlOwnerZone(prev,state.zones);
+    if((own?pumlSanitizeAlias('z_'+own.id):null)===(n.zoneAlias||null))stays.add(n.alias);
+  }
   const aliasToId=new Map();
   const aliasToIdx=new Map();
   for(let i=0;i<parsed.nodes.length;i++){
@@ -2929,11 +2941,27 @@ function pumlLayout(parsed){
     const id=prev?prev.id:'n'+(idn++);
     aliasToId.set(parsed.nodes[i].alias,id);
     aliasToIdx.set(parsed.nodes[i].alias,i);
-    nodes.push({id,type:parsed.nodes[i].type,x:prev?prev.x:0,y:prev?prev.y:0,label:parsed.nodes[i].label,color:prev?prev.color:SWATCHES[0],meta:parsed.nodes[i].meta||{},fx:prev?prev.fx:{}});
+    const now=parsed.nodes[i],n={id,type:now.type,x:0,y:0,label:now.label,color:SWATCHES[0],meta:now.meta||{},fx:{}};
+    if(prev){
+      const was=pumlReadBack(prev);
+      Object.assign(n,{x:prev.x,y:prev.y,color:prev.color,fx:prev.fx});
+      if(was.type===now.type)n.type=prev.type;
+      if(was.label===now.label)n.label=prev.label;
+      const bare=m=>JSON.stringify(Object.entries(m||{}).filter(([k])=>!HIDDEN_META_KEYS.has(k)));
+      if(bare(was.meta)===bare(now.meta))n.meta=prev.meta;
+    }
+    nodes.push(n);
   }
   let idz=idBase;
   const zoneIdByAlias=new Map();
   for(const z of parsed.zones){
+    const prev=prevZones.get(z.alias);
+    if(prev){
+      zoneIdByAlias.set(z.alias,prev.id);
+      zones.push({...prev,label:pumlStripCreole(pumlEsc(prev.label))===z.label?prev.label:z.label});
+      continue;
+    }
+    while(state.zones.some(o=>o.id==='z'+idz))idz++;
     const id='z'+(idz++);
     zoneIdByAlias.set(z.alias,id);
     zones.push({id,x:0,y:0,w:0,h:0,label:z.label,color:ZONE_COLORS[(idz-idBase-1)%ZONE_COLORS.length],kind:'zone',lanes:['Lane 1'],orient:'h',nodeIds:[]});
@@ -2969,30 +2997,66 @@ function pumlLayout(parsed){
      id/position was preserved above keeps its existing spot instead of being
      moved to the freshly-computed auto-layout position. */
   const OFF=120;
+  const kept=nodes.filter((n,i)=>stays.has(parsed.nodes[i].alias)).concat(zones.filter(z=>[...prevZones.values()].some(o=>o.id===z.id)));
+  /* new items go under the ones that keep their place */
+  let dy=0;
+  if(kept.length)dy=Math.max(...kept.map(k=>k.y+(k.h||nodeH(k))))+80;
+  const intoZone=[];
   for(const n of parsed.nodes){
-    if(prevById.has(n.alias))continue;
+    if(stays.has(n.alias))continue;
     const p=lay.positions.get(n.alias);
     const idx=aliasToIdx.get(n.alias);
-    if(p&&idx!=null){nodes[idx].x=OFF+p.x;nodes[idx].y=OFF+p.y;}
+    if(n.zoneAlias&&prevZones.has(n.zoneAlias)){intoZone.push([nodes[idx],n.zoneAlias]);continue;}
+    if(p&&idx!=null){nodes[idx].x=OFF+p.x;nodes[idx].y=OFF+dy+p.y;}
+  }
+  /* a node added to a package that keeps its place takes the first free spot in it */
+  const settled=nodes.filter(n=>!intoZone.some(([m])=>m===n));
+  for(const[n,za]of intoZone){
+    const z=zones.find(o=>o.id===zoneIdByAlias.get(za));
+    const w=nodeW(n),h=nodeH(n);
+    let x=z.x+24,y=z.y+36;
+    const clash=()=>settled.some(o=>x<o.x+nodeW(o)+12&&x+w+12>o.x&&y<o.y+nodeH(o)+12&&y+h+12>o.y);
+    while(clash()){x+=26;if(x+w+16>z.x+z.w){x=z.x+24;y+=26;}}
+    n.x=x;n.y=y;settled.push(n);
+    /* grow the package, and any package around it, to fit */
+    for(let up=parsed.zones.find(o=>o.alias===za);up;up=parsed.zones.find(o=>o.alias===up.parentAlias)){
+      const g=zones.find(o=>o.id===zoneIdByAlias.get(up.alias));
+      g.w=Math.max(g.w,x+w+24-g.x);g.h=Math.max(g.h,y+h+24-g.y);
+    }
   }
   /* zone rects from layered engine, padded */
   for(const z of parsed.zones){
     const r=lay.zoneRects.get(z.alias);
     const zid=zoneIdByAlias.get(z.alias);
     const zobj=zones.find(zz=>zz.id===zid);
-    if(r&&zobj){
-      zobj.x=OFF+r.x-PAD;zobj.y=OFF+r.y-PAD-LABEL;
+    if(r&&zobj&&!prevZones.has(z.alias)){
+      zobj.x=OFF+r.x-PAD;zobj.y=OFF+dy+r.y-PAD-LABEL;
       zobj.w=r.w+PAD*2;zobj.h=r.h+PAD*2+LABEL;
     }
   }
   /* edges: map aliases → ids, orthogonal when linetype ortho, animated when direction hints exist */
-  let ide=idBase;
+  let ide=Math.max(idBase,nextId(state.edges,'e'));
+  const prevEdges=keep?state.edges.slice():[];
   for(const e of parsed.edges){
     const aId=aliasToId.get(e.a),bId=aliasToId.get(e.b);
     if(!aId||!bId)continue;
+    const at=prevEdges.findIndex(o=>o.a===aId&&o.b===bId);
+    if(at>=0){
+      const prev=prevEdges.splice(at,1)[0],c={...prev};
+      if((prev.dash==='dashed')!==(e.style==='dashed'))c.dash=e.style==='dashed'?'dashed':'solid';
+      if(pumlStripCreole(pumlEsc(prev.label))!==(e.label||''))c.label=e.label||'';
+      edges.push(c);continue;
+    }
     edges.push({id:'e'+(ide++),a:aId,b:bId,dash:e.style==='dashed'?'dashed':'solid',mode:parsed.ortho?'ortho':'straight',anim:!!e.dir,label:e.label||''});
   }
   for(const z of zones)delete z.nodeIds;
+  if(keep){
+    /* the text lists zones first; put kept items back in their own drawing order */
+    for(const[list,old]of[[nodes,state.nodes],[zones,state.zones]]){
+      const at=new Map(old.map((o,i)=>[o.id,i]));
+      list.sort((a,b)=>(at.get(a.id)??Infinity)-(at.get(b.id)??Infinity)||0);
+    }
+  }
   return{nodes,edges,zones};
 }
 function doPumlImport(text,opts){
@@ -3002,7 +3066,7 @@ function doPumlImport(text,opts){
     toast(parsed.warnings.length+' warning(s) — see console');
     console.warn('puml warnings:',parsed.warnings);
   }
-  const frag=pumlLayout(parsed);
+  const frag=pumlLayout(parsed,{keep:live});
   state.nodes=frag.nodes;state.edges=frag.edges;state.zones=frag.zones;
   /* live sync (typing in the PUML panel) reuses existing node ids/positions via
      pumlLayout's preservation above, so the current selection and viewport are
@@ -3043,16 +3107,19 @@ function openPumlModal(){
     let syncTimer=null,applying=false,open=false;
     const ta=$('#pumlPaste'),statusEl=$('#pumlStatus');
 
-    function liveImport(){
+    function showCounts(p){
+      statusEl.textContent=p.nodes.length+' nodes · '+p.edges.length+' edges · '+p.zones.length+' zones'+(p.warnings.length?' · '+p.warnings.length+' warnings':'');
+      statusEl.style.color=p.warnings.length?'#fbbf24':'var(--muted)';
+    }
+    function liveImport(fresh){
       const txt=ta.value;
       if(!txt.trim()){statusEl.textContent='';return;}
       applying=true;
       try{
-        doPumlImport(txt,{live:true});
+        doPumlImport(txt,{live:fresh!==true});
         const p=pumlParse(txt);
-        const warns=p.warnings.filter(w=>!w.includes('BackgroundColor')&&!w.includes('BorderColor')&&!w.includes('skinparam node')&&!w.includes('BorderColor')&&!w.includes('top to bottom'));
-        statusEl.textContent=p.nodes.length+' nodes · '+p.edges.length+' edges · '+p.zones.length+' zones'+(warns.length?' · '+warns.length+' warnings':'');
-        statusEl.style.color=warns.length?'#fbbf24':'var(--muted)';
+        p.warnings=p.warnings.filter(w=>!w.includes('BackgroundColor')&&!w.includes('BorderColor')&&!w.includes('skinparam node')&&!w.includes('top to bottom'));
+        showCounts(p);
       }catch(e){statusEl.textContent='Parse error: '+e.message;statusEl.style.color='#f87171';}
       finally{applying=false;}
     }
@@ -3078,11 +3145,12 @@ function openPumlModal(){
     /* hook commit so canvas edits update the textarea */
     const origCommit=commit;
     commit=function(){origCommit();if(open)liveExport();};
+    afterHistory=()=>{if(open)liveExport();};
 
     $('#pumlFile').onchange=ev=>{
       const f=ev.target.files[0];if(!f)return;
       const rd=new FileReader();
-      rd.onload=()=>{ta.value=rd.result;liveImport();};
+      rd.onload=()=>{ta.value=rd.result;liveImport(true);};
       rd.readAsText(f);
     };
     $('#pumlCopyBtn').onclick=()=>{
@@ -3127,8 +3195,9 @@ function openPumlModal(){
         panel.style.width='380px';
         open=true;
         $('#btnPuml').classList.add('active');
+        /* show the diagram as text; never read it back here, the text holds less than the diagram */
         ta.value=pumlSerialize(state);
-        liveImport();
+        showCounts({...state,warnings:[]});
         setTimeout(()=>ta.focus(),250);
       }
     };

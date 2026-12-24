@@ -113,6 +113,27 @@ const rich = () => doc(
   [node('n1', 100, 100, { type: 'firewall', label: 'fw-ind-01', color: '#f87171' }), node('n2', 300, 100, { type: 'hmi', label: 'Panel', meta: { note: '', 'a very long detail name here': 'v' } }), node('n3', 700, 400, { type: 'motor', label: 'M1 "north" <b> C:\\new' })],
   [edge('e1', 'n1', 'n2', { dash: 'sneakernet', mode: 'curve', label: 'usb' }), edge('e2', 'n2', 'n3', { dash: 'dotted', mode: 'ortho', anim: true })],
   [zone('z1', 60, 60, 420, 200, { color: '#fb923c' }), zone('z2', 600, 350, 400, 220, { kind: 'swimlane', lanes: ['A', 'B'], orient: 'v' })]);
+check('puml panel: opening it does not change the diagram', () => {
+  const t = open(rich()); const before = t.run('serialize()');
+  t.run('openPumlModal()'); t.flush();
+  assert.strictEqual(t.run('serialize()'), before);
+});
+check('puml panel: live edit keeps untouched shapes, links and zones as they were', () => {
+  const t = open(rich()); const before = t.json('state');
+  t.run("doPumlImport(pumlSerialize(state).replace('Panel','Panel 2'),{live:true})");
+  before.nodes[1].label = 'Panel 2';
+  assert.deepStrictEqual(t.json('state'), before);
+  // a line typed into a package lands inside it, on a free spot
+  t.ctx.__text = t.run('pumlSerialize(state)').replace('{', '{\ncomponent New as fresh');
+  t.run('doPumlImport(__text,{live:true})');
+  const p = t.json("(n=>({n:pumlOwnerZone(n,state.zones).id,clash:state.nodes.filter(o=>o!==n&&Math.abs(o.x-n.x)<104&&Math.abs(o.y-n.y)<74).length}))(state.nodes.find(n=>n.label==='New'))");
+  assert.deepStrictEqual(p, { n: 'z1', clash: 0 });
+});
+check('puml panel: a different file does not pick up places from the open diagram', () => {
+  const t = open(doc([node('n1', 5000, 5000, { color: '#f87171' })]));
+  t.run("doPumlImport('component \"Other\" as n1')");
+  assert.ok(t.run('state.nodes[0].x') < 2000, 'took the old position');
+});
 check('puml: exported types come back as the same types', () => {
   const t = open(doc([]));
   const bad = t.json("Object.keys(TYPES).filter(k=>pumlParse(pumlSerialize({nodes:[{id:'n1',type:k,x:0,y:0,label:'thing',meta:{}}],edges:[],zones:[]})).nodes[0].type!==k)");
