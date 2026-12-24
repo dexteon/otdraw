@@ -363,7 +363,7 @@ let snapOn=true;
 let undoStack=[],redoStack=[],lastSnap='';
 let tweenRAF=null;
 let sneakTimer=null;
-let saveTimer=null,autosaveOff=false;
+let saveTimer=null,autosaveOff=false,saveWarned=false;
 const $=q=>document.querySelector(q);
 const svg=$('#canvas'),gZ=$('#gZones'),gE=$('#gEdges'),gN=$('#gNodes'),gT=$('#gTemp'),gU=$('#gUI'),worldG=$('#worldG');
 const el=(t,a={})=>{const e=document.createElementNS(SVGNS,t);for(const k in a)e.setAttribute(k,a[k]);return e;};
@@ -408,14 +408,14 @@ function undo(){
   redoStack.push(lastSnap);
   lastSnap=undoStack.pop();
   try{state=JSON.parse(lastSnap);}catch(e){console.error('undo parse failed',e);return;}
-  restoreIds();renderAll();
+  restoreIds();renderAll();saveSoon();
 }
 function redo(){
   if(!redoStack.length)return;
   undoStack.push(lastSnap);
   lastSnap=redoStack.pop();
   try{state=JSON.parse(lastSnap);}catch(e){console.error('redo parse failed',e);return;}
-  restoreIds();renderAll();
+  restoreIds();renderAll();saveSoon();
 }
 function restoreIds(){
   nid=Math.max(0,...state.nodes.map(n=>+(n.id||'n0').slice(1)))+1;
@@ -1333,11 +1333,19 @@ function applyLoadedDoc(doc){
 function saveSoon(){
   if(autosaveOff)return;
   clearTimeout(saveTimer);
-  saveTimer=setTimeout(()=>{
-    try{localStorage.setItem(LS_KEY,serialize());}
-    catch(e){console.warn('autosave skipped (quota)');}
-  },400);
+  saveTimer=setTimeout(saveNow,400);
 }
+function saveNow(){
+  clearTimeout(saveTimer);saveTimer=null;
+  if(autosaveOff)return;
+  try{localStorage.setItem(LS_KEY,serialize());saveWarned=false;}
+  catch(e){
+    console.warn('autosave skipped (quota)');
+    if(!saveWarned){saveWarned=true;toast('Autosave failed: browser storage is full or blocked. Use Save to keep a file.');}
+  }
+}
+/* the save is delayed by 400ms, so write a waiting one before the page goes away */
+window.addEventListener('pagehide',()=>{if(saveTimer)saveNow();});
 $('#btnSave').onclick=exportJSON;
 $('#btnOpen').onclick=()=>{
   const i=document.createElement('input');i.type='file';i.accept='.json,application/json';

@@ -34,6 +34,27 @@ check('load: orthogonal links stay orthogonal', () => {
   const t = open(doc([node('n1', 0, 0), node('n2', 300, 300)], [edge('e1', 'n1', 'n2', { mode: 'ortho' })]));
   assert.strictEqual(t.run('state.edges[0].mode'), 'ortho');
 });
+check('autosave: undo and redo are saved too', () => {
+  const t = open(doc([node('n1', 0, 0)]));
+  t.run("addNode('plc',100,100)"); t.flush();
+  assert.strictEqual(JSON.parse(t.store.get(KEY)).nodes.length, 2);
+  t.run('undo()'); t.flush();
+  assert.strictEqual(JSON.parse(t.store.get(KEY)).nodes.length, 1);
+  t.run('redo()'); t.flush();
+  assert.strictEqual(JSON.parse(t.store.get(KEY)).nodes.length, 2);
+});
+check('autosave: an edit made just before the page closes is saved', () => {
+  const t = open(doc([node('n1', 0, 0)])); t.flush();
+  t.run("addNode('plc',100,100)");
+  t.win('pagehide'); t.win('beforeunload');
+  assert.strictEqual(JSON.parse(t.store.get(KEY)).nodes.length, 2);
+});
+check('autosave: the user is told when the browser refuses the save', () => {
+  const t = open(doc([node('n1', 0, 0)]), { quota: true });
+  t.get('#toast').textContent = '';
+  t.run("addNode('plc',100,100)"); t.flush();
+  assert.ok(/save/i.test(t.get('#toast').textContent), 'no message shown');
+});
 /* ---------- undo history ---------- */
 /* ---------- ids ---------- */
 /* ---------- PlantUML panel ---------- */
