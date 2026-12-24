@@ -331,11 +331,21 @@ check('links: the label background is as wide as the label', () => {
   const r = t.json("renderEdge(state.edges[0]).children.filter(c=>c.tagName==='RECT').map(c=>+c.attrs.width)");
   assert.ok(r[0] > 90, 'width ' + r[0]);
 });
+check('export: an empty canvas gives a message, not a broken file', () => {
+  const t = open(doc([])); t.get('#toast').textContent = '';
+  t.run('exportSVG()'); assert.strictEqual(t.downloads.length, 0);
+  assert.ok(/nothing/i.test(t.get('#toast').textContent));
+});
 check('export: every paint reference in the file is defined in the file', () => {
   const t = open(doc([node('n1', 0, 0)]));
   const svg = t.run('buildDiagramSVG(null)');
   for (const id of ['cardGrad', 'nodeShadow', 'flowGlow', 'arrow']) assert.ok(svg.includes('id="' + id + '"'), id + ' missing');
   assert.ok(/font-family/.test(svg), 'no font set'); assert.ok(svg.includes('--border2'), 'colour variables missing');
+});
+check('export: links routed outside the shapes are not cut off', () => {
+  const t = open(doc([node('n1', 0, 0), node('n2', 0, 400)]));
+  t.run("ORTHO_ROUTES.set('e1',{d:'M 0 0 L 900 0 L 900 400',mid:{x:900,y:200}});state.edges.push({id:'e1',a:'n1',b:'n2',mode:'ortho',label:'a long label'})");
+  assert.ok(t.run('exportBounds().maxX') > 900);
 });
 function lzwDecode(min, bytes) {
   const CLEAR = 1 << min, EOI = CLEAR + 1, out = []; let size = min + 1, dict = [], prev = null, acc = 0, bits = 0;
