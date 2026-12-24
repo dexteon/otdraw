@@ -1236,7 +1236,8 @@ window.addEventListener('pointerup',ev=>{
     document.getElementById('tmpMarquee')?.remove();
     const rx1=Math.min(marquee.x0,marquee.x1),rx2=Math.max(marquee.x0,marquee.x1);
     const ry1=Math.min(marquee.y0,marquee.y1),ry2=Math.max(marquee.y0,marquee.y1);
-    const hit=state.nodes.filter(n=>n.x+NW>rx1&&n.x<rx2&&n.y+NH>ry1&&n.y<ry2);
+    if(picking&&(rx2-rx1)*view.k<3&&(ry2-ry1)*view.k<3){marquee=null;return;}   /* a click: already handled on press */
+    const hit=state.nodes.filter(n=>n.x+nodeW(n)>rx1&&n.x<rx2&&n.y+nodeH(n)>ry1&&n.y<ry2);
     if(picking){
       const ids=hit.map(n=>n.id);
       if(marquee.shift){for(const id of ids)if(!multiSel.includes(id))multiSel.push(id);}

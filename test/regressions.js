@@ -284,6 +284,12 @@ check('rename box: opens on the shape that was double-clicked', () => {
   twice(350, 137, { edge: 'e1' }); e.value = ''; e.onblur();
   assert.strictEqual(t.run('state.edges[0].label'), '');
 });
+check('pick objects: a click on the lower part of a tall shape selects it', () => {
+  const t = open(doc([node('n1', 0, 0, { meta: { ip: '10.0.0.1', vlan: '5', port: '3' } })], [], [], [{ note: '', show: [], highlight: [], focus: true }]));
+  t.run('startPick(0)');
+  t.down(50, 95, { nodeg: 'n1' }); t.up(50, 95, { nodeg: 'n1' });
+  assert.deepStrictEqual(t.json('multiSel'), ['n1']);
+});
 /* ---------- drawing and export ---------- */
 function lzwDecode(min, bytes) {
   const CLEAR = 1 << min, EOI = CLEAR + 1, out = []; let size = min + 1, dict = [], prev = null, acc = 0, bits = 0;
