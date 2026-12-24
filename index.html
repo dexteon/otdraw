@@ -2617,6 +2617,7 @@ function pumlParse(text){
 const LAYER_GAP=140,X_GAP=44,LBL_PAD=34,ZPAD=26,ZGAP=70;
 function layeredLayout(nodes,edges,opts){
   opts=opts||{};
+  const CW=Math.max(NW,...nodes.map(n=>n.w||0));   /* cell width: the widest shape */
   const N=new Map();nodes.forEach(n=>N.set(n.alias,n));
   /* direct-zone membership + zone tree */
   const dZone=new Map();nodes.forEach(n=>dZone.set(n.alias,n.zoneAlias||null));
@@ -2787,9 +2788,9 @@ function layeredLayout(nodes,edges,opts){
         const cols=Math.min(arr.length,MAX_COLS);
         rowCols.set(r,cols);
         const rowsInRank=Math.ceil(arr.length/cols);
-        rowW.set(r,cols*(NW+X_GAP)-X_GAP);
+        rowW.set(r,cols*(CW+X_GAP)-X_GAP);
       });
-      const maxW=Math.max(...ranks.map(r=>rowW.get(r)),NW);
+      const maxW=Math.max(...ranks.map(r=>rowW.get(r)),CW);
       let yCursor=y+ZPAD+LBL_PAD;
       ranks.forEach((r)=>{
         const arr=order.get(r);
@@ -2797,7 +2798,7 @@ function layeredLayout(nodes,edges,opts){
         const cx0=x+ZPAD+(maxW-rowW.get(r))/2;
         arr.forEach((al,j)=>{
           const col=j%cols, row=Math.floor(j/cols);
-          positions.set(al,{x:cx0+col*(NW+X_GAP),y:yCursor+row*(NH+LAYER_GAP)});
+          positions.set(al,{x:cx0+col*(CW+X_GAP),y:yCursor+row*(NH+LAYER_GAP)});
         });
         const rowsInRank=Math.ceil(arr.length/cols);
         yCursor+=rowsInRank*(NH+LAYER_GAP);
@@ -2848,8 +2849,8 @@ function layeredLayout(nodes,edges,opts){
     if(members.length){
       const{ranks,order}=orderGroup(members);
       const rowW=new Map();
-      ranks.forEach(r=>{const arr=order.get(r);const cols=Math.min(arr.length,MAX_COLS);rowW.set(r,cols*(NW+X_GAP)-X_GAP);});
-      w=Math.max(...ranks.map(r=>rowW.get(r)),NW)+ZPAD*2;
+      ranks.forEach(r=>{const arr=order.get(r);const cols=Math.min(arr.length,MAX_COLS);rowW.set(r,cols*(CW+X_GAP)-X_GAP);});
+      w=Math.max(...ranks.map(r=>rowW.get(r)),CW)+ZPAD*2;
     }
     let cw=0;
     for(const cA of children){cw+=measureZone(cA)+ZGAP;}
@@ -2872,7 +2873,7 @@ function layeredLayout(nodes,edges,opts){
     const{ranks,order}=orderGroup(aliases);
     const rowW=new Map();
     ranks.forEach(r=>{const arr=order.get(r);rowW.set(r,arr.reduce((s,al)=>s+(N.get(al).w||NW)+X_GAP,0)-X_GAP);});
-    unzW=Math.max(...ranks.map(r=>rowW.get(r)),NW);
+    unzW=Math.max(...ranks.map(r=>rowW.get(r)),CW);
     unzH=ranks.length*(NH+LAYER_GAP);
   }
   const unzLvl=lvlOf(UNZ);
@@ -2892,7 +2893,7 @@ function layeredLayout(nodes,edges,opts){
     const{ranks,order}=orderGroup(aliases);
     const rowW=new Map();
     ranks.forEach(r=>{const arr=order.get(r);rowW.set(r,arr.reduce((s,al)=>s+(N.get(al).w||NW)+X_GAP,0)-X_GAP);});
-    const mw=Math.max(...ranks.map(r=>rowW.get(r)),NW);
+    const mw=Math.max(...ranks.map(r=>rowW.get(r)),CW);
     ranks.forEach((r,ri)=>{
       let cx=(mw-rowW.get(r))/2;
       order.get(r).forEach(al=>{
@@ -2989,7 +2990,7 @@ function pumlLayout(parsed,opts){
   }
   /* ---- layered layout (Sugiyama): ranks follow edge direction, zones stacked vertically ---- */
   const lay=layeredLayout(
-    parsed.nodes.map(n=>({alias:n.alias,label:n.label,w:NW,h:NH,zoneAlias:n.zoneAlias||null})),
+    parsed.nodes.map(n=>({alias:n.alias,label:n.label,w:nodeW(n),h:NH,zoneAlias:n.zoneAlias||null})),
     parsed.edges.map(e=>({a:e.a,b:e.b,dir:e.dir||null})),
     {zones:parsed.zones.map(z=>({alias:z.alias,nodes:z.nodes,parentAlias:z.parentAlias||null}))}
   );

@@ -190,6 +190,13 @@ check('puml: odd stereotype names do not break the shape type', () => {
   const t = open(doc([]));
   assert.strictEqual(t.run("typeof pumlParse('component X <<constructor>>').nodes[0].type"), 'string');
 });
+check('puml: long flow labels do not overlap in the layout', () => {
+  const t = open(doc([]));
+  t.run("doPumlImport('package P {\\nboundary \"A very long boundary label for this step\" as a\\nboundary \"Another very long boundary label here\" as b\\n}')");
+  const [a, b] = t.json('state.nodes.map(n=>({x:n.x,y:n.y,w:nodeW(n)}))').sort((p, q) => p.x - q.x);
+  assert.ok(a.y !== b.y || a.x + a.w <= b.x, JSON.stringify([a, b]));
+});
+
 /* ---------- ingest ---------- */
 check('ingest: devices in different groups do not sit on top of each other', () => {
   const t = open(doc([]));
