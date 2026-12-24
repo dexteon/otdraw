@@ -2602,6 +2602,7 @@ function parseArrow(line){
 }
 function pumlParse(text){
   const zones=[],nodes=[],edges=[],warnings=[];
+  let tooLong=0;
   const byAlias=new Map();
   const stack=[];
   let declCount=0;
@@ -2611,7 +2612,7 @@ function pumlParse(text){
   if(/\bskinparam\s+linetype\s+ortho\b/i.test(text)||/\btop\s+to\s+bottom\s+direction\b/i.test(text)||/\bleft\s+to\s+right\s+direction\b/i.test(text)){ortho=true;}
   const BLOCK_KEYWORDS=['cloud','folder','rectangle','frame','node','stack','package','database','component'];
   for(const line of normalizeLines(text)){
-    if(line.length>MAX_PUML_LINE){warnings.push('line of '+line.length+' characters skipped');continue;}
+    if(line.length>MAX_PUML_LINE){tooLong++;warnings.push('line of '+line.length+' characters skipped');continue;}
     /* skip directives & noise (collected as warnings later if unrecognized) */
     if(/^(skinparam|title|caption|note|legend|endlegend|!include|!define|!enddef|hide|remove|allowmixing|@startuml|@enduml|startuml|enduml)\b/i.test(line)){continue;}
     /* package block (explicit keyword) */
@@ -2699,7 +2700,7 @@ function pumlParse(text){
     }
     return a;
   }
-  return{zones,nodes,edges,warnings,ortho};
+  return{zones,nodes,edges,warnings,ortho,tooLong};
 }
 /* ===================== layered layout engine v3 (Sugiyama + zone bands) =====================
    Zones become strictly stacked horizontal bands ordered by inter-zone edge flow
@@ -3158,6 +3159,8 @@ function doPumlImport(text,opts){
   const parsed=pumlParse(text);
   /* a diagram over the limit would be saved and then refused on the next load */
   if(parsed.nodes.length+parsed.edges.length+parsed.zones.length>MAX_ELEMENTS)throw new Error('too many items for one diagram (max '+MAX_ELEMENTS+'), nothing was changed');
+  /* while typing, a skipped line would delete the shape it stands for */
+  if(live&&parsed.tooLong)throw new Error('a line is longer than '+MAX_PUML_LINE+' characters, nothing was changed');
   if(parsed.warnings.length){
     toast(parsed.warnings.length+' warning(s) — see console');
     console.warn('puml warnings:',parsed.warnings);

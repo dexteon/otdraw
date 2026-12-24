@@ -385,6 +385,23 @@ check('puml: no kind of line end in a label can start a line of its own', () => 
     assert.strictEqual(lines.length, 7);
   }
 });
+check('puml panel: a line too long to read does not delete its shape while typing', () => {
+  const t = open(doc([node('n1', 0, 0, { label: 'x'.repeat(6000) }), node('n2', 300, 0)]));
+  t.ctx.__text = t.run('pumlSerialize(state)') + '\ncomponent C';
+  assert.throws(() => t.run('doPumlImport(__text,{live:true})'), /longer than/);
+  assert.deepStrictEqual(t.json('state.nodes.map(n=>n.id)'), ['n1', 'n2']);
+});
+check('puml panel: reading the text back unchanged leaves an awkward diagram as it was', () => {
+  const labels = ['', 'same', 'same', '  spaced  out ', 'q"q', 'b\\n\\', '<b>x</b> <U+0041>', "/'c'/", "'lead", 'x {', '}', 'a --> b', 'k: v', '@enduml', 'one\rtwo\u2028three', '\u00a0', '[[x]]', '<<plc>>', 'emoji \ud83d\ude00', '| } {'];
+  const nodes = labels.map((label, i) => node('n' + (i + 1), (i % 5) * 160, Math.floor(i / 5) * 160, { label, type: ['plc', 'box', 'decision', 'malware'][i % 4], color: '#f87171', fx: { halo: true }, meta: i % 3 ? { [label || 'k']: label, ip: '10.0.0.' + i } : { note: '' } }));
+  const edges = labels.slice(1).map((label, i) => edge('e' + (i + 1), 'n' + (i + 1), 'n' + (i + 2), { label, dash: ['solid', 'dashed', 'dotted', 'sneakernet', 'animated'][i % 5], mode: ['straight', 'curve', 'ortho'][i % 3], anim: i % 2 === 0 }));
+  edges.push(edge('e90', 'n2', 'n1', { label: 'back' }), edge('e91', 'n1', 'n2', { label: 'again', dash: 'dashed' }));
+  const zones = [zone('z1', -20, -20, 900, 900, { label: '' }), zone('z2', -10, -10, 400, 400, { label: 'x"{' }), zone('z3', 0, 0, 200, 200, { kind: 'swimlane', lanes: ['A', 'B'], orient: 'v' }), zone('z4', 5000, 0, 90, 90, { label: 'empty' })];
+  const t = open(doc(nodes, edges, zones, [{ note: 's', show: ['n1'], highlight: ['n1'], focus: true }]));
+  const before = t.json('state');
+  for (let i = 0; i < 2; i++) t.run('doPumlImport(pumlSerialize(state),{live:true})');
+  assert.deepStrictEqual(t.json('state'), before);
+});
 function lzwDecode(min, bytes) {
   const CLEAR = 1 << min, EOI = CLEAR + 1, out = []; let size = min + 1, dict = [], prev = null, acc = 0, bits = 0;
   const reset = () => { dict = []; for (let i = 0; i < CLEAR; i++) dict[i] = [i]; dict[CLEAR] = dict[EOI] = null; size = min + 1; prev = null; };
