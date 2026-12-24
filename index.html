@@ -953,6 +953,8 @@ function updateToolbar(){
 }
 function updateProps(){
   const p=$('#props');
+  /* the link controls are rebuilt below: remember which one the keyboard was on */
+  const active=document.activeElement&&document.activeElement.id;
   $('#pEffects').innerHTML='';$('#pEdgeOpts').innerHTML='';$('#pLanes').innerHTML='';$('#pDetails').innerHTML='';
   if(!sel){p.style.display='none';return;}
   if(sel.type==='node'){
@@ -1045,6 +1047,7 @@ function updateProps(){
     $('#pEdgeOpts').appendChild(ow);
     $('#pDuplicate').style.display='none';
     p.style.display='block';
+    if(['eDash','eMode','eAnim'].includes(active))$('#'+active).focus();
   }
 }
 function buildSwatches(colors,cur,cb){
@@ -1254,8 +1257,23 @@ window.addEventListener('pointerup',ev=>{
 });
 /* ===================== wheel / keys ===================== */
 svg.addEventListener('wheel',ev=>{ev.preventDefault();zoomBy(ev.clientX,ev.clientY,ev.deltaY<0?1.12:0.89);},{passive:false});
+function openDialog(){
+  for(const q of['#confirmOverlay','#journey','#ingestModal','#recordModal']){
+    const m=$(q);
+    if(m&&m.style.display==='flex'&&!(q==='#recordModal'&&recording))return m;
+  }
+  return null;
+}
 window.addEventListener('keydown',ev=>{
-  if(ev.target.tagName==='INPUT'||ev.target.tagName==='TEXTAREA'||ev.target.tagName==='SELECT')return;
+  const typing=['INPUT','TEXTAREA','SELECT'].includes(ev.target.tagName);
+  const dlg=openDialog();
+  if(dlg){
+    if(ev.key==='Escape'||(dlg===$('#journey')&&!typing&&ev.key.toLowerCase()==='j'))dlg.style.display='none';
+    return;
+  }
+  /* a button reached with Tab: Space presses it (after a mouse click Space still pans) */
+  if(ev.code==='Space'&&ev.target.tagName==='BUTTON'&&ev.target.matches(':focus-visible'))return;
+  if(typing)return;
   if(picking){
     if(ev.key==='Enter'){endPick(true);return;}
     if(ev.key==='Escape'){endPick(false);return;}
@@ -1715,6 +1733,7 @@ function openRecordUI(){
 }
 function buildRecordUI(){
   const ov=document.createElement('div');
+  ov.id='recordModal';
   ov.style.cssText='position:fixed;inset:0;background:rgba(5,9,18,.72);display:none;align-items:center;justify-content:center;z-index:200';
   ov.innerHTML='<div style="width:min(420px,92vw);background:var(--panel);border:1px solid var(--border2);border-radius:14px;box-shadow:0 24px 70px rgba(0,0,0,.55);overflow:hidden">'+
     '<header style="padding:13px 18px;border-bottom:1px solid var(--border);font-weight:700;font-size:13.5px">Record video <button id="recClose" style="float:right;min-width:24px">✕</button></header>'+

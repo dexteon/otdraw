@@ -290,6 +290,19 @@ check('pick objects: a click on the lower part of a tall shape selects it', () =
   t.down(50, 95, { nodeg: 'n1' }); t.up(50, 95, { nodeg: 'n1' });
   assert.deepStrictEqual(t.json('multiSel'), ['n1']);
 });
+check('keys: Space still presses a button reached with Tab', () => {
+  const t = open(doc([]));
+  const btn = { tagName: 'BUTTON', closest: () => btn, matches: s => s.includes('focus-visible') };
+  assert.strictEqual(t.key(' ', { target: btn }).prevented, false);
+  assert.strictEqual(t.key(' ').prevented, true);
+});
+check('keys: shortcuts do nothing behind an open dialog, and Escape closes it', () => {
+  const t = open(doc([node('n1', 0, 0)]));
+  t.run("select({type:'node',id:'n1'})"); t.get('#confirmOverlay').style.display = 'flex';
+  t.key('Delete'); assert.strictEqual(t.run('state.nodes.length'), 1);
+  t.key('Escape'); assert.strictEqual(t.get('#confirmOverlay').style.display, 'none');
+  t.get('#journey').style.display = 'flex'; t.key('Escape'); assert.strictEqual(t.get('#journey').style.display, 'none');
+});
 /* ---------- drawing and export ---------- */
 function lzwDecode(min, bytes) {
   const CLEAR = 1 << min, EOI = CLEAR + 1, out = []; let size = min + 1, dict = [], prev = null, acc = 0, bits = 0;
