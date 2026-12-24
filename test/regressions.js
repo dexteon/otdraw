@@ -360,6 +360,15 @@ check('gif: the LZW stream decodes back to the same pixels', () => {
     t.ctx.__px = px; assert.ok(Buffer.from(lzwDecode(8, t.run('gifLZW(8,__px)'))).equals(Buffer.from(px)), n + ' px, ' + colours + ' colours');
   }
 });
+check('export: a link that has to go round the outside is drawn, and the diagram exports', () => {
+  const t = open(doc([]));
+  t.ctx.__text = require('fs').readFileSync(require('path').join(__dirname, 'telecom-site.puml'), 'utf8');
+  t.run('doPumlImport(__text)');
+  assert.deepStrictEqual(t.json("[...ORTHO_ROUTES.values()].map(r=>r.d).filter(d=>/undefined|NaN/.test(d))"), []);
+  assert.ok(t.run("[...ORTHO_ROUTES.values()].some(r=>r._margin)"), 'the sample no longer has such a link');
+  for (const f of ['exportSVG', 'exportPuml']) t.run(f + '()');
+  assert.strictEqual(t.downloads.length, 2);
+});
 function lzwDecode(min, bytes) {
   const CLEAR = 1 << min, EOI = CLEAR + 1, out = []; let size = min + 1, dict = [], prev = null, acc = 0, bits = 0;
   const reset = () => { dict = []; for (let i = 0; i < CLEAR; i++) dict[i] = [i]; dict[CLEAR] = dict[EOI] = null; size = min + 1; prev = null; };

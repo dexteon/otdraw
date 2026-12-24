@@ -687,7 +687,7 @@ function computeOrthoRoutes(){
       const mx=(useRight?rightMargin:leftMargin)+laneOffset;
       const ax=useRight?aRight:aLeft, bx=useRight?bRight:bLeft;
       const ay=aN.y+nodeH(aN)/2, by=bN.y+nodeH(bN)/2;
-      pts=[{x:ax,y:ay},{x:mx,y:ay},{x:mx,y:by},{x:bx,y:by}];
+      pts=[[ax,ay],[mx,ay],[mx,by],[bx,by]];
       route.d='M '+pts.map(p=>p[0]+' '+p[1]).join(' L ');
       /* label: spread margin-routed edges along the vertical run to avoid stacking */
       const myLabel=(ay+by)/2;
@@ -1538,7 +1538,7 @@ function exportBounds(){
   for(const e of state.edges){
     const route=ORTHO_ROUTES.get(e.id);
     if(route){
-      const p=route.d.match(/-?\d+(?:\.\d+)?/g).map(Number);
+      const p=(route.d.match(/-?\d+(?:\.\d+)?/g)||[]).map(Number);
       for(let i=0;i+1<p.length;i+=2)add(p[i],p[i+1],p[i],p[i+1]);
     }
     const gm=route||edgeGeom(e.a,e.b,e.mode);
