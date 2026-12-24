@@ -347,6 +347,19 @@ check('export: links routed outside the shapes are not cut off', () => {
   t.run("ORTHO_ROUTES.set('e1',{d:'M 0 0 L 900 0 L 900 400',mid:{x:900,y:200}});state.edges.push({id:'e1',a:'n1',b:'n2',mode:'ortho',label:'a long label'})");
   assert.ok(t.run('exportBounds().maxX') > 900);
 });
+check('gif: the palette holds the colours in the picture', () => {
+  const t = open(doc([]));
+  const p = Array.from(t.run("medianCut([].concat(Array(50).fill([255,0,0]),Array(50).fill([0,255,0]),Array(50).fill([0,0,255])),256)"));
+  const has = c => { for (let i = 0; i < p.length; i += 3) if (c.every((v, j) => Math.abs(p[i + j] - v) < 6)) return true; return false; };
+  assert.ok(has([255, 0, 0]) && has([0, 255, 0]) && has([0, 0, 255]), p.slice(0, 12).join());
+});
+check('gif: the LZW stream decodes back to the same pixels', () => {
+  const t = open(doc([])); let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  for (const [n, colours] of [[1, 1], [2, 2], [255, 256], [256, 256], [257, 256], [700, 3], [5000, 256], [60000, 5], [60000, 256], [300000, 2]]) {
+    const px = Uint8Array.from({ length: n }, () => Math.floor(rnd() * colours));
+    t.ctx.__px = px; assert.ok(Buffer.from(lzwDecode(8, t.run('gifLZW(8,__px)'))).equals(Buffer.from(px)), n + ' px, ' + colours + ' colours');
+  }
+});
 function lzwDecode(min, bytes) {
   const CLEAR = 1 << min, EOI = CLEAR + 1, out = []; let size = min + 1, dict = [], prev = null, acc = 0, bits = 0;
   const reset = () => { dict = []; for (let i = 0; i < CLEAR; i++) dict[i] = [i]; dict[CLEAR] = dict[EOI] = null; size = min + 1; prev = null; };

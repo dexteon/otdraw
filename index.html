@@ -1507,6 +1507,12 @@ function exportLayerMarkup(layerEl,t){
   c.querySelectorAll('.ports,.zhandle').forEach(e=>e.remove());
   if(t!=null){
     c.querySelectorAll('.vis.anim').forEach(e=>{e.setAttribute('stroke-dashoffset',String(-((35*t)%28)));});
+    /* each frame is a still picture, so put the dot where it is at time t (1.6s loop) */
+    c.querySelectorAll('.flow-dot').forEach(e=>{
+      const m=e.querySelector('animateMotion');if(!m)return;
+      const path=el('path',{d:m.getAttribute('path')}),p=path.getPointAtLength(path.getTotalLength()*((t%1.6)/1.6));
+      e.setAttribute('cx',p.x);e.setAttribute('cy',p.y);m.remove();
+    });
     c.querySelectorAll('.fxhalo').forEach(e=>{e.setAttribute('stroke-opacity',String(0.22+0.63*(0.5-0.5*Math.cos(2*Math.PI*t/1.6))));});
   }
   /* written as XML (outerHTML would give &nbsp;, which is not XML), without characters XML forbids */
@@ -1594,26 +1600,26 @@ async function exportPNG(){
 /* GIF encoder */
 function medianCut(samples,nColors){
   if(!samples.length)return new Uint8Array(nColors*3);
-  const boxes=[{s:samples}];
+  /* widest channel of a box, and how wide it is */
+  const box=s=>{
+    const lo=[255,255,255],hi=[0,0,0];
+    for(const p of s)for(let c=0;c<3;c++){if(p[c]<lo[c])lo[c]=p[c];if(p[c]>hi[c])hi[c]=p[c];}
+    const d=[hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2]];
+    const ch=d[0]>=d[1]&&d[0]>=d[2]?0:(d[1]>=d[2]?1:2);
+    return{s,ch,range:d[ch]};
+  };
+  const boxes=[box(samples)];
   while(boxes.length<nColors){
-    let bi=-1,br=-1;
-    for(let i=0;i<boxes.length;i++){
-      const s=boxes[i].s;if(s.length<2)continue;
-      let rMin=255,rMax=0,gMin=255,gMax=0,bMin=255,bMax=0;
-      for(let j=0;j<s.length;j++){const r=s[j*3],g=s[j*3+1],b=s[j*3+2];rMin=Math.min(rMin,r);rMax=Math.max(rMax,r);gMin=Math.min(gMin,g);gMax=Math.max(gMax,g);bMin=Math.min(bMin,b);bMax=Math.max(bMax,b);}
-      const r=Math.max(rMax-rMin,gMax-gMin,bMax-bMin);
-      if(r>br){br=r;bi=i;}
-    }
-    if(bi<0)break;
-    const box=boxes[bi];
-    let rMin=255,rMax=0,gMin=255,gMax=0,bMin=255,bMax=0;
-    for(const p of box.s){rMin=Math.min(rMin,p[0]);rMax=Math.max(rMax,p[0]);gMin=Math.min(gMin,p[1]);gMax=Math.max(gMax,p[1]);bMin=Math.min(bMin,p[2]);bMax=Math.max(bMax,p[2]);}
-    const dr=rMax-rMin,dg=gMax-gMin,db=bMax-bMin;
-    const ch=dr>=dg&&dr>=db?0:(dg>=db?1:2);
-    box.s.sort((a,b)=>a[ch]-b[ch]);
-    const mid=Math.floor(box.s.length/2);
-    const s1=box.s.slice(0,mid),s2=box.s.slice(mid);
-    boxes.splice(bi,1,{s:s1},{s:s2});
+    let bi=0;
+    for(let i=1;i<boxes.length;i++)if(boxes[i].range>boxes[bi].range)bi=i;
+    if(boxes[bi].range<=0)break;   /* every box is one colour */
+    const{s,ch}=boxes[bi];
+    s.sort((a,b)=>a[ch]-b[ch]);
+    /* cut at the middle, moved so that equal values stay together */
+    let mid=s.length>>1;
+    while(mid<s.length&&s[mid][ch]===s[mid-1][ch])mid++;
+    if(mid===s.length){mid=s.length>>1;while(s[mid][ch]===s[mid-1][ch])mid--;}
+    boxes.splice(bi,1,box(s.slice(0,mid)),box(s.slice(mid)));
   }
   const pal=new Uint8Array(nColors*3);
   for(let i=0;i<boxes.length&&i<nColors;i++){
@@ -1684,7 +1690,7 @@ async function exportGIF(){
   gifBusy=true;
   const savedSel=sel;
   try{
-    sel=null;
+    sel=null;renderAll();
     const b=exportBounds();const pad=70;
     const w=(b.maxX-b.minX)+pad*2,h=(b.maxY-b.minY)+pad*2;
     const s=Math.min(1,1600/Math.max(w,h));
