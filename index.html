@@ -870,7 +870,7 @@ function applyView(){
   svg.setAttribute('viewBox',`0 0 ${svg.clientWidth} ${svg.clientHeight}`);
   worldG.setAttribute('transform',`translate(${view.x},${view.y}) scale(${view.k})`);
   $('#zoomPct').textContent=Math.round(view.k*100)+'%';
-  const gr=$('#gridRect');if(gr){gr.setAttribute('x',-view.x/view.k);gr.setAttribute('y',-view.y/view.k);gr.setAttribute('width',svg.clientWidth/view.k);gr.setAttribute('height',svg.clientHeight/view.k);}
+  const gr=$('#gridRect');if(gr){gr.setAttribute('x',0);gr.setAttribute('y',0);gr.setAttribute('width',svg.clientWidth);gr.setAttribute('height',svg.clientHeight);$('#gridPat').setAttribute('patternTransform',`translate(${view.x},${view.y}) scale(${view.k})`);}
 }
 window.addEventListener('resize',()=>{applyView();});
 function zoomBy(cx,cy,f){

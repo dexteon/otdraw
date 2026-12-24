@@ -308,6 +308,13 @@ check('journey: a step whose shapes were deleted does not dim everything', () =>
   t.run('enterPresent(0)');
   assert.strictEqual(t.run("elemState('n1')"), 'on');
 });
+check('grid: the dots cover the canvas and follow the view', () => {
+  const t = open(doc([]));
+  t.run('view={x:300,y:200,k:2};applyView()');
+  const g = t.get('#gridRect').attrs;
+  assert.ok(+g.x <= 0 && +g.y <= 0 && +g.x + +g.width >= 800 && +g.y + +g.height >= 600, JSON.stringify(g));
+});
+
 /* ---------- drawing and export ---------- */
 function lzwDecode(min, bytes) {
   const CLEAR = 1 << min, EOI = CLEAR + 1, out = []; let size = min + 1, dict = [], prev = null, acc = 0, bits = 0;
