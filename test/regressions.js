@@ -331,6 +331,12 @@ check('links: the label background is as wide as the label', () => {
   const r = t.json("renderEdge(state.edges[0]).children.filter(c=>c.tagName==='RECT').map(c=>+c.attrs.width)");
   assert.ok(r[0] > 90, 'width ' + r[0]);
 });
+check('export: every paint reference in the file is defined in the file', () => {
+  const t = open(doc([node('n1', 0, 0)]));
+  const svg = t.run('buildDiagramSVG(null)');
+  for (const id of ['cardGrad', 'nodeShadow', 'flowGlow', 'arrow']) assert.ok(svg.includes('id="' + id + '"'), id + ' missing');
+  assert.ok(/font-family/.test(svg), 'no font set'); assert.ok(svg.includes('--border2'), 'colour variables missing');
+});
 function lzwDecode(min, bytes) {
   const CLEAR = 1 << min, EOI = CLEAR + 1, out = []; let size = min + 1, dict = [], prev = null, acc = 0, bits = 0;
   const reset = () => { dict = []; for (let i = 0; i < CLEAR; i++) dict[i] = [i]; dict[CLEAR] = dict[EOI] = null; size = min + 1; prev = null; };

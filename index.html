@@ -1509,15 +1509,22 @@ function exportLayerMarkup(layerEl,t){
     c.querySelectorAll('.vis.anim').forEach(e=>{e.setAttribute('stroke-dashoffset',String(-((35*t)%28)));});
     c.querySelectorAll('.fxhalo').forEach(e=>{e.setAttribute('stroke-opacity',String(0.22+0.63*(0.5-0.5*Math.cos(2*Math.PI*t/1.6))));});
   }
-  return c.outerHTML;
+  /* written as XML (outerHTML would give &nbsp;, which is not XML), without characters XML forbids */
+  return new XMLSerializer().serializeToString(c).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g,'');
 }
+/* what the page's own CSS and <defs> supply on screen; an exported file has to carry its own */
+const EXPORT_DEFS='<style>svg{--border2:#2a3a5c;--card:#161f31;color:#e2e8f0;font-family:'+FONT+'}</style><defs>'+
+  '<linearGradient id="cardGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c2537"/><stop offset="1" stop-color="#141b2b"/></linearGradient>'+
+  '<filter id="nodeShadow" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="5" stdDeviation="7" flood-color="#000000" flood-opacity="0.42"/></filter>'+
+  '<filter id="flowGlow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.5"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>'+
+  '<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3b4a68"/></marker><marker id="arrowSel" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7dd3fc"/></marker></defs>';
 function buildDiagramSVG(t){
+  sneakStep((t||0)*1000);   /* footsteps have no place until the first step */
   const b=contentBounds();
   const pad=70;
   const x=b.minX-pad,y=b.minY-pad,w=(b.maxX-b.minX)+pad*2,h=(b.maxY-b.minY)+pad*2;
-  let defs='<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3b4a68"/></marker><marker id="arrowSel" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7dd3fc"/></marker></defs>';
   return '<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="'+x+' '+y+' '+w+' '+h+'">'+
-    defs+'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="#0b1120"/>'+
+    EXPORT_DEFS+'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="#0b1120"/>'+
     exportLayerMarkup(gZ,t)+exportLayerMarkup(gE,t)+exportLayerMarkup(gN,t)+'</svg>';
 }
 function buildExportSVG(){
@@ -1779,9 +1786,8 @@ function populateRecFormats(){
   });
 }
 function buildLiveFrameSVG(cssW,cssH,physW,physH,t){
-  const defs='<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3b4a68"/></marker><marker id="arrowSel" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7dd3fc"/></marker></defs>';
   return '<svg xmlns="http://www.w3.org/2000/svg" width="'+physW+'" height="'+physH+'" viewBox="0 0 '+cssW+' '+cssH+'">'+
-    defs+'<rect width="'+cssW+'" height="'+cssH+'" fill="#0b1120"/>'+
+    EXPORT_DEFS+'<rect width="'+cssW+'" height="'+cssH+'" fill="#0b1120"/>'+
     '<g transform="translate('+view.x+','+view.y+') scale('+view.k+')">'+
     exportLayerMarkup(gZ,t)+exportLayerMarkup(gE,t)+exportLayerMarkup(gN,t)+'</g></svg>';
 }
