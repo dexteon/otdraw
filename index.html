@@ -2159,40 +2159,41 @@ function parseAssetsJSON(doc){
   }
   return{assets,warnings};
 }
-function splitCSVLine(line){
-  const out=[];let cur='',inQ=false;
-  for(let i=0;i<line.length;i++){
-    const ch=line[i];
+/* whole text to rows of cells: a quoted cell may hold commas, "" and line breaks.
+   A quote only opens a quoted cell at the start of the cell, so 6" pipe is plain text. */
+function splitCSVRows(text){
+  const rows=[];let row=[],cur='',inQ=false;
+  for(let i=0;i<text.length;i++){
+    const ch=text[i];
     if(inQ){
       if(ch==='"'){
-        if(line[i+1]==='"'){cur+='"';i++;}
+        if(text[i+1]==='"'){cur+='"';i++;}
         else inQ=false;
       }else cur+=ch;
-    }else{
-      if(ch==='"')inQ=true;
-      else if(ch===','){out.push(cur);cur='';}
-      else cur+=ch;
-    }
+    }else if(ch==='"'&&!cur.trim()){inQ=true;cur='';}
+    else if(ch===','){row.push(cur);cur='';}
+    else if(ch==='\n'){row.push(cur);rows.push(row);row=[];cur='';}
+    else cur+=ch;
   }
-  out.push(cur);
-  return out;
+  row.push(cur);rows.push(row);
+  return{rows,open:inQ};
 }
 function parseAssetsCSV(text){
   const assets=[],warnings=[];
   if(!text||!text.trim())return{assets:[],warnings:[]};
   if(text.length>5*1024*1024)return{assets:[],warnings:[{reason:'input exceeds 5MB cap'}]};
-  const lines=text.split(/\r?\n/);
-  if(!lines.length)return{assets:[],warnings:[]};
-  const header=splitCSVLine(lines[0]).map(h=>h.trim().toLowerCase());
+  const{rows,open}=splitCSVRows(text);
+  if(open)warnings.push({reason:'a quoted field is never closed: rows after it may be missing'});
+  const header=rows[0].map(h=>h.trim().toLowerCase());
   const idx=(keys)=>{for(const k of keys){const i=header.indexOf(k);if(i>=0)return i;}return-1;};
   const iName=idx(['name','hostname','asset_name']);
   const iType=idx(['type','category','class']);
   const iIp=idx(['ip','address','mgmt_ip']);
   const iGroup=idx(['site','zone','branch','location','group']);
-  for(let r=1;r<lines.length;r++){
-    if(!lines[r].trim())continue;
-    const cells=splitCSVLine(lines[r]);
-    const get=i=>i>=0&&i<cells.length?cells[i].trim():'';
+  for(let r=1;r<rows.length;r++){
+    const cells=rows[r];
+    if(!cells.some(c=>c.trim()))continue;
+    const get=i=>i>=0&&i<cells.length?cells[i].trim().replace(/\s*\r?\n\s*/g,' '):'';
     let name=get(iName),type=get(iType),ip=get(iIp),group=get(iGroup);
     /* CSV formula-injection sanitizer */
     const san=v=>{

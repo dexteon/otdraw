@@ -143,6 +143,13 @@ check('ingest: clean JSON gives no warnings', () => {
   assert.deepStrictEqual(t.json("parseAssetsJSON('[{\"name\":\"a\"}]').warnings"), []);
   assert.strictEqual(t.run("parseAssetsJSON('[{\"name\":\"a\",\"__proto__\":{\"x\":1}}]').warnings.length"), 1);
 });
+check('ingest: a quoted CSV field may hold a line break', () => {
+  const t = open(doc([]));
+  const r = t.json("parseAssetsCSV('name,type,site\\r\\n\"Pump\\r\\nroom\",plc,S1\\r\\nB,Router,S2\\r\\n')");
+  assert.deepStrictEqual(r.assets.map(a => [a.name, a.group]), [['Pump room', 'S1'], ['B', 'S2']]);
+  assert.strictEqual(r.warnings.length, 0);
+  assert.strictEqual(r.assets[0].mappedType, 'plc');
+});
 /* ---------- pointer and keys ---------- */
 /* ---------- drawing and export ---------- */
 function lzwDecode(min, bytes) {
