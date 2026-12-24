@@ -117,6 +117,19 @@ await check('connect tool: click, then click', null, async p => {
   const n = await p.evaluate(() => state.edges.map(e => e.a + e.b).join());
   return n === 'n4n5' ? '' : 'links: ' + n;
 });
+for (const how of ['drag from a port', 'connect tool with a moving mouse']) {
+  await check(how + ' links two shapes', doc([node('n1', 0, 0), node('n2', 400, 0)]), async p => {
+    const at = (id, k) => p.evaluate(([id, k]) => { const r = document.querySelectorAll('g.nodeg[data-id=' + id + '] .port')[k].getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, [id, k]);
+    const a = await at('n1', 1), b = await at('n2', 3), tool = how.startsWith('connect');
+    if (tool) await p.evaluate(() => setTool('connect'));
+    const inA = tool ? [a[0] - 30, a[1]] : a, inB = tool ? [b[0] + 30, b[1]] : b;
+    await p.mouse.move(...inA, { steps: 3 }); await p.mouse.down(); if (tool) await p.mouse.up();
+    await p.mouse.move((a[0] + b[0]) / 2, a[1] + 9, { steps: 4 }); await p.mouse.move(...inB, { steps: 4 });
+    if (tool) await p.mouse.down(); await p.mouse.up();
+    const n = await p.evaluate(() => state.edges.map(e => e.a + e.b).join());
+    return n === 'n1n2' ? '' : 'links: ' + n;
+  });
+}
 await check('Tab then Space presses a toolbar button', null, async p => {
   await p.evaluate(() => { window.hit = 0; document.querySelector('#btnGrid').addEventListener('click', () => window.hit++); });
   for (let i = 0; i < 30; i++) { await p.keyboard.press('Tab'); if (await p.evaluate(() => document.activeElement.id === 'btnGrid')) break; }
