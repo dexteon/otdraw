@@ -1132,7 +1132,8 @@ svg.addEventListener('pointerdown',ev=>{
   else if(zg){
     select({type:'zone',id:zg.dataset.id});
     const z=zoneById(zg.dataset.id);
-    drag={zone:z,dx:pt.x-z.x,dy:pt.y-z.y,moved:false};
+    drag={zone:z,dx:pt.x-z.x,dy:pt.y-z.y,moved:false,
+      riders:[...state.nodes.filter(n=>inZone(n.x+nodeW(n)/2,n.y+nodeH(n)/2,z)),...state.zones.filter(o=>zoneInside(o,z))]};
   }else{
     /* empty canvas: start as potential pan OR marquee.
        If drag exceeds 5px → pan; if just a click → deselect.
@@ -1189,10 +1190,8 @@ window.addEventListener('pointermove',ev=>{
     if(drag.n){drag.n.x=nx;drag.n.y=ny;}
     if(drag.zone){
       const dx=nx-drag.zone.x,dy=ny-drag.zone.y;
-      /* move all contained nodes with the zone (group move) */
-      for(const n of state.nodes){
-        if(inZone(n.x+nodeW(n)/2,n.y+nodeH(n)/2,drag.zone)){n.x+=dx;n.y+=dy;}
-      }
+      /* move what was in the zone when the drag began (group move) */
+      for(const o of drag.riders){o.x+=dx;o.y+=dy;}
       drag.zone.x=nx;drag.zone.y=ny;
     }
     renderAll();

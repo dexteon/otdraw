@@ -254,6 +254,15 @@ check('ingest: more items than a file may hold is refused', () => {
 });
 
 /* ---------- pointer and keys ---------- */
+check('drag: a zone does not pick up shapes it passes over', () => {
+  const t = open(doc([node('n1', 60, 60), node('n2', 700, 60)], [], [zone('z1', 0, 0, 300, 300), zone('z2', 30, 30, 200, 200)]));
+  t.down(5, 5, { zoneg: 'z1' });
+  for (let x = 5; x <= 1405; x += 100) t.move(x, 5);
+  t.up(1405, 5, {});
+  assert.strictEqual(t.run("nodeById('n2').x"), 700);
+  assert.ok(t.run("nodeById('n1').x") > 1300);
+  assert.ok(t.run("zoneById('z2').x") > 1300, 'the inner zone was left behind');
+});
 /* ---------- drawing and export ---------- */
 function lzwDecode(min, bytes) {
   const CLEAR = 1 << min, EOI = CLEAR + 1, out = []; let size = min + 1, dict = [], prev = null, acc = 0, bits = 0;
