@@ -24,6 +24,12 @@ check('boot: a saved diagram with a sneakernet link opens again', () => {
   t.flush();
   assert.strictEqual(JSON.parse(t.store.get(KEY)).nodes.length, 2);
 });
+check('boot: a saved diagram that cannot be opened is kept as a backup', () => {
+  const raw = JSON.stringify({ nodes: 'broken', precious: 'data' });
+  const t = load({ storage: { [KEY]: raw } });
+  t.flush();
+  assert.ok([...t.store.values()].includes(raw), 'the unreadable save was overwritten');
+});
 /* ---------- undo history ---------- */
 /* ---------- ids ---------- */
 /* ---------- PlantUML panel ---------- */
