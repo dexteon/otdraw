@@ -2148,7 +2148,7 @@ function parseAssetsJSON(doc){
   for(const o of arr){
     if(!o||typeof o!=='object')continue;
     /* proto-pollution guard */
-    for(const bad of['__proto__','constructor'])if(bad in o){delete o[bad];warnings.push({reason:'dropped dangerous key '+bad});}
+    for(const bad of['__proto__','constructor'])if(Object.hasOwn(o,bad)){delete o[bad];warnings.push({reason:'dropped dangerous key '+bad});}
     const pick=(keys)=>{for(const k of keys){if(o[k]!=null&&String(o[k]).trim())return String(o[k]);}return'';};
     const name=pick(['name','hostname','asset_name']);
     const type=pick(['type','category','class']);

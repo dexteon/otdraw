@@ -138,6 +138,11 @@ check('ingest: merging the same assets again adds no empty zones', () => {
   t.run(go); t.run(go);
   assert.strictEqual(t.run('state.zones.length'), 1);
 });
+check('ingest: clean JSON gives no warnings', () => {
+  const t = open(doc([]));
+  assert.deepStrictEqual(t.json("parseAssetsJSON('[{\"name\":\"a\"}]').warnings"), []);
+  assert.strictEqual(t.run("parseAssetsJSON('[{\"name\":\"a\",\"__proto__\":{\"x\":1}}]').warnings.length"), 1);
+});
 /* ---------- pointer and keys ---------- */
 /* ---------- drawing and export ---------- */
 function lzwDecode(min, bytes) {
