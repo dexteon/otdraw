@@ -303,6 +303,11 @@ check('keys: shortcuts do nothing behind an open dialog, and Escape closes it', 
   t.key('Escape'); assert.strictEqual(t.get('#confirmOverlay').style.display, 'none');
   t.get('#journey').style.display = 'flex'; t.key('Escape'); assert.strictEqual(t.get('#journey').style.display, 'none');
 });
+check('journey: a step whose shapes were deleted does not dim everything', () => {
+  const t = open(doc([node('n1', 0, 0)], [], [], [{ note: '', show: ['n9'], highlight: ['n9'], focus: true }]));
+  t.run('enterPresent(0)');
+  assert.strictEqual(t.run("elemState('n1')"), 'on');
+});
 /* ---------- drawing and export ---------- */
 function lzwDecode(min, bytes) {
   const CLEAR = 1 << min, EOI = CLEAR + 1, out = []; let size = min + 1, dict = [], prev = null, acc = 0, bits = 0;

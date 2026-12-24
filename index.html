@@ -1890,9 +1890,10 @@ function applyStep(k,animate){
   const kc=clamp(k,0,steps.length-1);
   pjStep=kc;
   const everShown=new Set(),shownSoFar=new Set(),hl=new Set();
+  const there=id=>nodeById(id)||edgeById(id);
   for(const s of steps)for(const id of(s.show||[]))everShown.add(id);
   for(let i=0;i<=kc;i++)for(const id of(steps[i].show||[]))shownSoFar.add(id);
-  for(const id of(steps[kc].highlight||[]))hl.add(id);
+  for(const id of(steps[kc].highlight||[]))if(there(id))hl.add(id);
   for(const e of state.edges)if(hl.has(e.a)&&hl.has(e.b))hl.add(e.id);
   pjHidden=new Set([...everShown].filter(id=>!shownSoFar.has(id)));
   pjOn=hl;
