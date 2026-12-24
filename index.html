@@ -1336,9 +1336,11 @@ function download(name,blobOrText,type){
   const a=document.createElement('a');a.href=u;a.download=name;a.click();
   setTimeout(()=>URL.revokeObjectURL(u),1000);
 }
+let toastTimer=null;
 function toast(msg){
   const t=$('#toast');t.textContent=msg;t.style.display='block';t.style.opacity=1;
-  setTimeout(()=>{t.style.opacity=0;setTimeout(()=>t.style.display='none',300);},2200);
+  clearTimeout(toastTimer);   /* the timer of the message before must not hide this one */
+  toastTimer=setTimeout(()=>{t.style.opacity=0;toastTimer=setTimeout(()=>t.style.display='none',300);},Math.max(2200,msg.length*60));
 }
 function exportJSON(){download('diagram.json',serialize());toast('Saved diagram.json');}
 function importJSON(file){
@@ -1595,7 +1597,7 @@ async function exportPNG(){
   c.width=Math.max(1,Math.round(w*s));c.height=Math.max(1,Math.round(h*s));
   const ctx=c.getContext('2d');
   ctx.drawImage(img,0,0,c.width,c.height);
-  c.toBlob(b2=>{if(!b2){toast('PNG export failed: the diagram is too large');return;}download('network-diagram.png',b2);toast('PNG exported');},'image/png');
+  c.toBlob(b2=>{if(!b2){toast('PNG export failed: the diagram is too large');return;}download('network-diagram.png',b2);toast('PNG exported'+(s<2?' at '+c.width+' x '+c.height+' px, below 2x because the diagram is very large':''));},'image/png');
 }
 /* GIF encoder */
 function medianCut(samples,nColors){
@@ -1736,7 +1738,7 @@ async function exportGIF(){
     }
     const blob=gifAssemble(fw,fh,pal,indexFrames,GIF_DELAY_CS);
     download('network-diagram.gif',blob);
-    toast('GIF exported ('+GIF_FRAMES+' frames, 1.6s loop)');
+    toast('GIF exported ('+GIF_FRAMES+' frames, 1.6s loop)'+(s<1?', scaled down to '+fw+' x '+fh+' px':''));
   }catch(e){console.error('GIF export failed',e);toast('GIF export failed');}
   finally{sel=savedSel;renderAll();gifBusy=false;}
 }
@@ -2445,7 +2447,11 @@ function applyIngest(parsed,mode){
   if(!parsed)return;
   const frag=buildIngestNodes(parsed);
   const had=mode==='replace'?0:state.nodes.length+state.edges.length+state.zones.length;
-  if(had+frag.nodes.length+frag.edges.length+frag.zones.length>MAX_ELEMENTS){toast('Too many items for one diagram (max '+MAX_ELEMENTS+')');return;}
+  if(had+frag.nodes.length+frag.edges.length+frag.zones.length>MAX_ELEMENTS){
+    const msg='Too many items for one diagram (max '+MAX_ELEMENTS+'). Nothing was changed.';
+    document.getElementById('igPreview').textContent=msg;   /* the open dialog covers the toast */
+    toast(msg);return;
+  }
   if(mode==='replace'){
     state.nodes=frag.nodes;state.edges=frag.edges;state.zones=frag.zones;
   }else{

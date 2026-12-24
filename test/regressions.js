@@ -402,6 +402,16 @@ check('puml panel: reading the text back unchanged leaves an awkward diagram as 
   for (let i = 0; i < 2; i++) t.run('doPumlImport(pumlSerialize(state),{live:true})');
   assert.deepStrictEqual(t.json('state'), before);
 });
+check('messages: an ingest that is refused says so inside the open dialog', () => {
+  const t = open(doc([node('n1', 0, 0)]));
+  t.run("applyIngest({assets:Array.from({length:20001},(_,i)=>({name:'d'+i,type:'',ip:'',group:'',mappedType:'server'}))},'merge')");
+  for (const q of ['#igPreview', '#toast']) assert.ok(/too many/i.test(t.get(q).textContent), q);
+});
+check('messages: the timer of an earlier message does not hide a later one', () => {
+  const t = open(doc([node('n1', 0, 0)])); t.flush();
+  const had = t.run('var __n=0;var __c=clearTimeout;clearTimeout=id=>{__n++;__c(id)};toast("one");toast("two");__n');
+  assert.ok(had >= 2);
+});
 function lzwDecode(min, bytes) {
   const CLEAR = 1 << min, EOI = CLEAR + 1, out = []; let size = min + 1, dict = [], prev = null, acc = 0, bits = 0;
   const reset = () => { dict = []; for (let i = 0; i < CLEAR; i++) dict[i] = [i]; dict[CLEAR] = dict[EOI] = null; size = min + 1; prev = null; };
