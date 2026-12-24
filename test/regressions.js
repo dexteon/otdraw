@@ -131,6 +131,13 @@ check('puml: hidden links are not drawn and undeclared ends are reported', () =>
   assert.ok(!p.edges.some(e => e.b === 'B'));
   assert.ok(p.warnings.some(w => w.includes('Ghost')), JSON.stringify(p.warnings));
 });
+check('puml: an alias after an unquoted name is used', () => {
+  const t = open(doc([]));
+  t.ctx.__text = 'component Web as web\ndatabase [Main DB] as db\nweb --> db';
+  const p = t.json('pumlParse(__text)');
+  assert.deepStrictEqual(p.nodes.map(n => n.alias + '=' + n.label), ['web=Web', 'db=Main DB']);
+  assert.strictEqual(p.warnings.length, 0);
+});
 /* ---------- ingest ---------- */
 check('ingest: devices in different groups do not sit on top of each other', () => {
   const t = open(doc([]));

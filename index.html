@@ -2449,6 +2449,10 @@ function parseDeclaration(line,ctx){
     let display=null,alias=null,stereo=null;
     const dq=rest.match(/^"((?:[^"\\]|\\.)*)"\s*(.*)$/);
     if(dq){display=dq[1];rest=dq[2];}
+    else{
+      const nm=rest.match(/^(?:\[([^\]]+)\]|([A-Za-z0-9_]+))\s+(?=as\s+[A-Za-z0-9_])/i);
+      if(nm){display=nm[1]||nm[2];rest=rest.slice(nm[0].length);}
+    }
     const asM=rest.match(/^as\s+([A-Za-z0-9_]+)/i);
     if(asM){alias=asM[1];rest=rest.slice(asM[0].length);}
     const stM=rest.match(/<<([^>]*)>>/);
