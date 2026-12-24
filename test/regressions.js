@@ -156,6 +156,12 @@ check('ingest: warning text from a file is escaped in the preview', () => {
   t.run("renderPreview(parseAssetsCSV('name\\n=<img src onerror=a()>'),'csv')");
   assert.ok(!t.get('#igPreview').innerHTML.includes('<img'), 'markup reached innerHTML');
 });
+check('ingest: more items than a file may hold is refused', () => {
+  const t = open(doc([node('n1', 0, 0)]));
+  t.run("applyIngest({assets:Array.from({length:20001},(_,i)=>({name:'d'+i,type:'',ip:'',group:'',mappedType:'server'}))},'replace')");
+  assert.strictEqual(t.run('state.nodes.length'), 1);
+});
+
 /* ---------- pointer and keys ---------- */
 /* ---------- drawing and export ---------- */
 function lzwDecode(min, bytes) {

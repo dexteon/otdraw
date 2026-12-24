@@ -241,6 +241,7 @@ body.presenting #canvasWrap{position:absolute;inset:0}
 const NW=104, NH=74, GRID=26, SNAP=13, LANE_SNAP=22, SNEAK_LANE_SNAP=5, SNEAK_LOOP=1.6;
 const SVGNS='http://www.w3.org/2000/svg';
 const LS_KEY='otdraw.doc.v1';
+const MAX_ELEMENTS=20000;
 const SWATCHES=['#38bdf8','#60a5fa','#a78bfa','#c084fc','#f472b6','#f87171','#fb923c','#fbbf24','#34d399','#2dd4bf','#94a3b8'];
 const ZONE_COLORS=['#38bdf8','#a78bfa','#34d399','#f59e0b','#f472b6','#2dd4bf','#f87171','#c084fc'];
 /* ICONS: key -> inner SVG markup (24x24 viewBox, stroke-based, consumed by ic()) */
@@ -1307,7 +1308,7 @@ function importJSON(file){
 function applyLoadedDoc(doc){
   if(!doc||typeof doc!=='object')throw new Error('not an object');
   if(!Array.isArray(doc.nodes)||!Array.isArray(doc.edges)||!Array.isArray(doc.zones))throw new Error('missing nodes/edges/zones arrays');
-  if(doc.nodes.length+doc.edges.length+doc.zones.length>20000)throw new Error('too many elements (max 20000)');
+  if(doc.nodes.length+doc.edges.length+doc.zones.length>MAX_ELEMENTS)throw new Error('too many elements (max '+MAX_ELEMENTS+')');
   const idStr=v=>v==null?'':String(v);
   const num=v=>{v=+v;return Number.isNaN(v)?0:clamp(v,-1e6,1e6);};
   const nn=doc.nodes.map(n=>({
@@ -2350,6 +2351,8 @@ function renderPreview(parsed,sourceType){
 function applyIngest(parsed,mode){
   if(!parsed)return;
   const frag=buildIngestNodes(parsed);
+  const had=mode==='replace'?0:state.nodes.length+state.edges.length+state.zones.length;
+  if(had+frag.nodes.length+frag.edges.length+frag.zones.length>MAX_ELEMENTS){toast('Too many items for one diagram (max '+MAX_ELEMENTS+')');return;}
   if(mode==='replace'){
     state.nodes=frag.nodes;state.edges=frag.edges;state.zones=frag.zones;
   }else{
