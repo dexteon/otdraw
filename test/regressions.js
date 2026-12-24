@@ -78,6 +78,36 @@ check('undo: leaving the label box unchanged keeps the redo list', () => {
 });
 
 /* ---------- ids ---------- */
+check('ids: shapes added after an ingest get their own ids', () => {
+  const t = open(doc([]));
+  t.run("applyIngest({assets:[{name:'A',type:'',ip:'',group:'S',mappedType:'server'}]},'replace')");
+  t.run("addNode('plc',500,500);addNode('plc',700,700);addZone(0,0,99,99);addZone(5,5,99,99)");
+  assert.ok(distinct(t.json('state.nodes.map(n=>n.id)')), t.run('state.nodes.map(n=>n.id).join()'));
+  assert.ok(distinct(t.json('state.zones.map(n=>n.id)')), t.run('state.zones.map(n=>n.id).join()'));
+});
+check('ids: two merges in a row do not reuse ids', () => {
+  const t = open(doc([]));
+  const one = n => "applyIngest({devices:[{hostname:'" + n + "1',interfaces:[]},{hostname:'" + n + "2',interfaces:[]}],links:[{from:'" + n + "1',to:'" + n + "2'}]},'merge')";
+  t.run(one('A')); t.run(one('B'));
+  assert.strictEqual(t.run('state.nodes.length'), 4);
+  assert.ok(distinct(t.json('state.nodes.map(n=>n.id)')), t.run('state.nodes.map(n=>n.id).join()'));
+  assert.ok(distinct(t.json('state.edges.map(n=>n.id)')), t.run('state.edges.map(n=>n.id).join()'));
+  assert.ok(distinct(t.json("state.nodes.map(n=>n.x+','+n.y)")), 'the second merge landed on the first');
+});
+check('ids: a file with missing, repeated or odd ids loads with unique ids and its links', () => {
+  const t = open(doc([node('', 0, 0, { label: 'x' }), node('', 200, 0, { label: 'y' }), node('n5', 0, 200), node('n5', 200, 200), node('a-b', 0, 400), node('a_b', 200, 400), node('n99999999999999999999', 0, 600)],
+    [edge('', 'n5', 'a-b'), edge('', 'a_b', 'n5')], [zone('', 0, 0, 90, 90), zone('', 5, 5, 90, 90)], [{ note: 's', show: ['a-b'], highlight: ['a-b'], focus: true }]));
+  t.run("addNode('plc',500,500);addNode('plc',600,500)");
+  for (const k of ['nodes', 'edges', 'zones']) assert.ok(distinct(t.json('state.' + k + '.map(n=>n.id)')), k + ' ' + t.run('state.' + k + '.map(n=>n.id).join()'));
+  assert.strictEqual(t.run("nodeById(state.edges[0].b).label"), 'a-b');
+  assert.strictEqual(t.run("nodeById(state.edges[1].a).label"), 'a_b');
+  assert.strictEqual(t.run('nodeById(state.journey.steps[0].show[0]).label'), 'a-b');
+});
+check('load: numbers too large to draw are brought back into range', () => {
+  const t = load({ storage: { [KEY]: '{"nodes":[{"id":"n1","type":"plc","x":1e999,"y":-1e999}],"edges":[],"zones":[{"id":"z1","x":0,"y":0,"w":1e999,"h":50}]}' } });
+  assert.ok(t.run('[state.nodes[0].x,state.nodes[0].y,state.zones[0].w].every(isFinite)'));
+});
+
 /* ---------- PlantUML panel ---------- */
 const rich = () => doc(
   [node('n1', 100, 100, { type: 'firewall', label: 'fw-ind-01', color: '#f87171' }), node('n2', 300, 100, { type: 'hmi', label: 'Panel', meta: { note: '', 'a very long detail name here': 'v' } }), node('n3', 700, 400, { type: 'motor', label: 'M1 "north" <b> C:\\new' })],

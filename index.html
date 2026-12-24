@@ -420,9 +420,26 @@ function redo(){
   restoreIds();renderAll();saveSoon();
 }
 function restoreIds(){
-  nid=Math.max(0,...state.nodes.map(n=>+(n.id||'n0').slice(1)))+1;
-  eid=Math.max(0,...state.edges.map(e=>+(e.id||'e0').slice(1)))+1;
-  zid=Math.max(0,...state.zones.map(z=>+(z.id||'z0').slice(1)))+1;
+  nid=nextId(state.nodes,'n');eid=nextId(state.edges,'e');zid=nextId(state.zones,'z');
+}
+/* first free number for ids of the form <prefix><number>; other ids cannot clash with those */
+function nextId(list,prefix){
+  const re=new RegExp('^'+prefix+'(\\d{1,15})$');
+  let max=0;
+  for(const o of list){const m=re.exec(o.id);if(m)max=Math.max(max,+m[1]);}
+  return max+1;
+}
+/* replace missing, repeated or odd ids; returns file id -> id in use, for links and journeys */
+function cleanIds(list,prefix){
+  const map=new Map(),used=new Set();
+  let k=nextId(list,prefix);
+  for(const o of list){
+    const old=o.id;
+    if(!/^[A-Za-z_]\w{0,63}$/.test(old)||used.has(old))o.id=prefix+(k++);
+    used.add(o.id);
+    if(old&&!map.has(old))map.set(old,o.id);
+  }
+  return map;
 }
 /* ===================== model ops ===================== */
 function addNode(type,x,y,label,color){
@@ -1291,38 +1308,41 @@ function applyLoadedDoc(doc){
   if(!doc||typeof doc!=='object')throw new Error('not an object');
   if(!Array.isArray(doc.nodes)||!Array.isArray(doc.edges)||!Array.isArray(doc.zones))throw new Error('missing nodes/edges/zones arrays');
   if(doc.nodes.length+doc.edges.length+doc.zones.length>20000)throw new Error('too many elements (max 20000)');
+  const idStr=v=>v==null?'':String(v);
+  const num=v=>{v=+v;return Number.isNaN(v)?0:clamp(v,-1e6,1e6);};
   const nn=doc.nodes.map(n=>({
-    id:String(n.id||''),type:TYPES[n.type]?n.type:'box',x:+n.x||0,y:+n.y||0,
+    id:idStr(n.id),type:Object.hasOwn(TYPES,String(n.type))?String(n.type):'box',x:num(n.x),y:num(n.y),
     label:n.label!=null?String(n.label):String(n.type||'node'),
     color:/^#[0-9a-f]{6}$/i.test(n.color||'')?n.color:SWATCHES[0],
     meta:(n.meta&&typeof n.meta==='object'&&!Array.isArray(n.meta))?n.meta:{},
     fx:(n.fx&&typeof n.fx==='object'&&!Array.isArray(n.fx))?n.fx:{},
   }));
   const ne=doc.edges.map(e=>({
-    id:String(e.id||''),a:String(e.a||''),b:String(e.b||''),
+    id:idStr(e.id),a:idStr(e.a),b:idStr(e.b),
     label:e.label!=null?String(e.label):'',
     dash:['solid','dashed','dotted','sneakernet','animated'].includes(e.dash)?e.dash:'solid',
     mode:['curve','ortho'].includes(e.mode)?e.mode:'straight',
     anim:!!e.anim,
   }));
   const nz=doc.zones.map(z=>({
-    id:String(z.id||''),x:+z.x||0,y:+z.y||0,w:Math.max(40,+z.w||80),h:Math.max(30,+z.h||60),
+    id:idStr(z.id),x:num(z.x),y:num(z.y),w:Math.max(40,num(z.w)||80),h:Math.max(30,num(z.h)||60),
     label:z.label!=null?String(z.label):'zone',
     color:/^#[0-9a-f]{6}$/i.test(z.color||'')?z.color:ZONE_COLORS[0],
     kind:z.kind==='swimlane'?'swimlane':'zone',
     lanes:Array.isArray(z.lanes)&&z.lanes.length?z.lanes.map(l=>String(l)):['Lane 1'],
     orient:z.orient==='v'?'v':'h',
   }));
-  const nodeIds=new Set(nn.map(n=>n.id));
-  const validEdges=ne.filter(e=>nodeIds.has(e.a)&&nodeIds.has(e.b));
+  const idMap=cleanIds(nn,'n');cleanIds(ne,'e');cleanIds(nz,'z');
+  const validEdges=ne.filter(e=>idMap.has(e.a)&&idMap.has(e.b)).map(e=>({...e,a:idMap.get(e.a),b:idMap.get(e.b)}));
+  const inUse=id=>idMap.get(String(id))||String(id);
   let journey={steps:[]};
   if(doc.journey&&typeof doc.journey==='object'&&!Array.isArray(doc.journey)&&Array.isArray(doc.journey.steps)){
     journey={steps:doc.journey.steps.map(s=>{
       /* proto-pollution defense: strip own __proto__/constructor keys before use */
       if(s&&typeof s==='object'){delete s.__proto__;delete s.constructor;}
       const st={note:typeof s.note==='string'?s.note:'',show:[],highlight:[],focus:s.focus!==false};
-      if(Array.isArray(s.show))st.show=s.show.map(String);
-      if(Array.isArray(s.highlight))st.highlight=s.highlight.map(String);
+      if(Array.isArray(s.show))st.show=s.show.map(inUse);
+      if(Array.isArray(s.highlight))st.highlight=s.highlight.map(inUse);
       return st;
     })};
   }
@@ -2325,22 +2345,23 @@ function applyIngest(parsed,mode){
   }else{
     const norm=s=>String(s||'').trim().toLowerCase();
     const existing=new Set(state.nodes.map(n=>norm(n.label)));
-    const offset=Math.max(state.nodes.length+state.edges.length+state.zones.length,100);
     const idMap=new Map();
-    let k=offset;
+    restoreIds();
+    /* put the new items under what is already there, so a second merge does not land on the first */
+    const dy=state.nodes.length||state.zones.length?contentBounds().maxY+80:0;
     for(const n of frag.nodes){
       const nk=norm(n.label);
       if(existing.has(nk))continue;
       existing.add(nk);
-      const id='mn'+(k++);
+      const id='n'+(nid++);
       idMap.set(n.id,id);
-      state.nodes.push({...n,id,x:n.x+400,y:n.y+400});
+      state.nodes.push({...n,id,y:n.y+dy});
     }
     for(const e of frag.edges){
       const a=idMap.get(e.a),b=idMap.get(e.b);
-      if(a&&b)state.edges.push({...e,id:'me'+(k++),a,b});
+      if(a&&b)state.edges.push({...e,id:'e'+(eid++),a,b});
     }
-    for(const z of frag.zones)state.zones.push({...z,id:'mz'+(k++),x:z.x+400,y:z.y+400});
+    for(const z of frag.zones)state.zones.push({...z,id:'z'+(zid++),y:z.y+dy});
   }
   sel=null;hideProps();
   restoreIds();
