@@ -30,6 +30,10 @@ check('boot: a saved diagram that cannot be opened is kept as a backup', () => {
   t.flush();
   assert.ok([...t.store.values()].includes(raw), 'the unreadable save was overwritten');
 });
+check('load: orthogonal links stay orthogonal', () => {
+  const t = open(doc([node('n1', 0, 0), node('n2', 300, 300)], [edge('e1', 'n1', 'n2', { mode: 'ortho' })]));
+  assert.strictEqual(t.run('state.edges[0].mode'), 'ortho');
+});
 /* ---------- undo history ---------- */
 /* ---------- ids ---------- */
 /* ---------- PlantUML panel ---------- */

@@ -1014,7 +1014,7 @@ function updateProps(){
     $('#propsTitle').textContent='Link';
     $('#pLabel').value=e.label||'';
     const ow=document.createElement('div');
-    ow.innerHTML='<label>Dash</label><select id="eDash"><option value="solid">solid</option><option value="dashed">dashed</option><option value="dotted">dotted</option><option value="sneakernet">sneakernet</option><option value="animated">animated</option></select><label>Route</label><select id="eMode"><option value="curve">curve</option><option value="ortho">orthogonal</option></select><label>Animated</label><input type="checkbox" id="eAnim">';
+    ow.innerHTML='<label>Dash</label><select id="eDash"><option value="solid">solid</option><option value="dashed">dashed</option><option value="dotted">dotted</option><option value="sneakernet">sneakernet</option><option value="animated">animated</option></select><label>Route</label><select id="eMode"><option value="straight">straight</option><option value="curve">curve</option><option value="ortho">orthogonal</option></select><label>Animated</label><input type="checkbox" id="eAnim">';
     const dashSel=ow.querySelector('#eDash');dashSel.value=e.dash;
     dashSel.onchange=()=>{e.dash=dashSel.value;if(e.dash==='animated')e.anim=true;else e.anim=false;commit();renderAll();};
     const modeSel=ow.querySelector('#eMode');modeSel.value=e.mode;
@@ -1300,7 +1300,7 @@ function applyLoadedDoc(doc){
     id:String(e.id||''),a:String(e.a||''),b:String(e.b||''),
     label:e.label!=null?String(e.label):'',
     dash:['solid','dashed','dotted','sneakernet','animated'].includes(e.dash)?e.dash:'solid',
-    mode:e.mode==='curve'?'curve':'straight',
+    mode:['curve','ortho'].includes(e.mode)?e.mode:'straight',
     anim:!!e.anim,
   }));
   const nz=doc.zones.map(z=>({
