@@ -128,6 +128,13 @@ check('puml: special characters in labels survive export and import', () => {
     assert.strictEqual(p.nodes[0].label, want); assert.strictEqual(p.edges[0].label, want); assert.strictEqual(p.zones[0].label, want);
   }
 });
+check('puml: nested zones export as nested packages', () => {
+  const t = open(doc([]));
+  t.ctx.__st = doc([node('n1', 50, 50), node('n2', 350, 350)], [], [zone('z1', 0, 0, 900, 900, { label: 'Outer' }), zone('z2', 300, 300, 300, 300, { label: 'Inner' })]);
+  const p = t.json('pumlParse(pumlSerialize(__st))');
+  const inner = p.zones.find(z => z.label === 'Inner'), outer = p.zones.find(z => z.label === 'Outer');
+  assert.deepStrictEqual(inner.nodes, ['n2']); assert.deepStrictEqual(outer.nodes, ['n1']); assert.strictEqual(inner.parentAlias, outer.alias);
+});
 check('puml: block comments are skipped, and nothing after them is', () => {
   const t = open(doc([]));
   const p = t.json(JSON.stringify("/' one line '/\ncomponent A\n/' many\ncomponent Hidden\n'/\ncomponent B\n' plain comment\nA --> B : the 'main' link").replace(/^/, 'pumlParse(') + ')');

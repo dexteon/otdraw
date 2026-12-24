@@ -3135,6 +3135,20 @@ function openPumlModal(){
   }
   panel._toggle();
 }
+/* smallest zone that holds the middle of the node */
+function pumlOwnerZone(n,zones){
+  const cx=n.x+nodeW(n)/2,cy=n.y+nodeH(n)/2;
+  let best=null;
+  for(const z of zones)if(inZone(cx,cy,z)&&(!best||z.w*z.h<best.w*best.h))best=z;
+  return best;
+}
+function zoneInside(a,b){return a!==b&&a.w*a.h<b.w*b.h&&a.x>=b.x&&a.y>=b.y&&a.x+a.w<=b.x+b.w&&a.y+a.h<=b.y+b.h;}
+/* smallest zone that holds the whole of zone z */
+function pumlHolderZone(z,zones){
+  let best=null;
+  for(const o of zones)if(zoneInside(z,o)&&(!best||o.w*o.h<best.w*best.h))best=o;
+  return best;
+}
 function pumlSerialize(st){
   const L=[];
   L.push('@startuml');
@@ -3146,17 +3160,20 @@ function pumlSerialize(st){
   }
   const nodeLine=n=>'component "'+nodeLabel(n)+'" as '+pumlSanitizeAlias(n.id)+(Object.hasOwn(TYPES,n.type)?' <<'+n.type+'>>':'');
   const seen=new Set();
-  for(const z of st.zones){
+  const owner=new Map(st.nodes.map(n=>[n,pumlOwnerZone(n,st.zones)]));
+  const holder=new Map(st.zones.map(z=>[z,pumlHolderZone(z,st.zones)]));
+  const writeZone=z=>{
     const za=pumlSanitizeAlias('z_'+z.id);
     L.push('package "'+pumlEsc(z.label)+'" as '+za+' {');
     for(const n of st.nodes){
-      if(seen.has(n.id))continue;
-      if(!inZone(n.x,n.y,z))continue;
+      if(seen.has(n.id)||owner.get(n)!==z)continue;
       seen.add(n.id);
       L.push('  '+nodeLine(n));
     }
+    for(const c of st.zones)if(holder.get(c)===z)writeZone(c);
     L.push('}');
-  }
+  };
+  for(const z of st.zones)if(!holder.get(z))writeZone(z);
   for(const n of st.nodes){
     if(seen.has(n.id))continue;
     L.push(nodeLine(n));
