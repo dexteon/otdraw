@@ -325,6 +325,12 @@ check('shapes: start and end symbols are centred on their label', () => {
     assert.ok(Math.abs(mx + run / 2 - w / 2) < 1, `centre ${mx + run / 2}, label at ${w / 2}`);
   }
 });
+check('links: the label background is as wide as the label', () => {
+  const t = open(doc([node('n1', 0, 0), node('n2', 400, 0)], [edge('e1', 'n1', 'n2', { label: 'Modbus/TCP read only' })]));
+  t.ctx.document.createElementNS = (o => (ns, tag) => { const e = o(ns, tag); if (tag === 'text') e.getBBox = () => ({ width: 0 }); return e; })(t.ctx.document.createElementNS);
+  const r = t.json("renderEdge(state.edges[0]).children.filter(c=>c.tagName==='RECT').map(c=>+c.attrs.width)");
+  assert.ok(r[0] > 90, 'width ' + r[0]);
+});
 function lzwDecode(min, bytes) {
   const CLEAR = 1 << min, EOI = CLEAR + 1, out = []; let size = min + 1, dict = [], prev = null, acc = 0, bits = 0;
   const reset = () => { dict = []; for (let i = 0; i < CLEAR; i++) dict[i] = [i]; dict[CLEAR] = dict[EOI] = null; size = min + 1; prev = null; };
