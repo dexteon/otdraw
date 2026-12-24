@@ -316,6 +316,15 @@ check('grid: the dots cover the canvas and follow the view', () => {
 });
 
 /* ---------- drawing and export ---------- */
+check('shapes: start and end symbols are centred on their label', () => {
+  const t = open(doc([]));
+  for (const label of ['Go', 'A much longer start label']) {
+    t.ctx.__n = node('n1', 0, 0, { type: 'startend', label });
+    const w = t.run('nodeW(__n)'), d = t.run('renderNode(__n).children[0].attrs.d');
+    const [mx] = d.match(/^M ([\d.]+)/).slice(1).map(Number), run = +d.match(/h ([\d.]+)/)[1];
+    assert.ok(Math.abs(mx + run / 2 - w / 2) < 1, `centre ${mx + run / 2}, label at ${w / 2}`);
+  }
+});
 function lzwDecode(min, bytes) {
   const CLEAR = 1 << min, EOI = CLEAR + 1, out = []; let size = min + 1, dict = [], prev = null, acc = 0, bits = 0;
   const reset = () => { dict = []; for (let i = 0; i < CLEAR; i++) dict[i] = [i]; dict[CLEAR] = dict[EOI] = null; size = min + 1; prev = null; };
