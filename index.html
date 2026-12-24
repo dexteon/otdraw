@@ -1075,25 +1075,38 @@ document.querySelectorAll('#tools button').forEach(b=>b.onclick=()=>setTool(b.da
 /* ===================== label editor ===================== */
 const ed=$('#labelEditor');
 function openEditor(obj,type){
-  const r=svg.getBoundingClientRect();
+  /* the box sits inside #canvasWrap, so canvas coordinates are the right ones */
   let sx,sy;
-  if(type==='node'){const w=nodeW(obj),h=nodeH(obj);sx=(obj.x+w/2)*view.k+view.x+r.left;sy=(obj.y+h/2)*view.k+view.y+r.top;}
-  else if(type==='zone'){sx=(obj.x+obj.w/2)*view.k+view.x+r.left;sy=(obj.y+14)*view.k+view.y+r.top;}
-  else{sx=r.left+r.width/2;sy=r.top+r.height/2;}
+  if(type==='node'){const w=nodeW(obj),h=nodeH(obj);sx=(obj.x+w/2)*view.k+view.x;sy=(obj.y+h/2)*view.k+view.y;}
+  else if(type==='zone'){sx=(obj.x+obj.w/2)*view.k+view.x;sy=(obj.y+14)*view.k+view.y;}
+  else{
+    const gm=ORTHO_ROUTES.get(obj.id)||edgeGeom(obj.a,obj.b,obj.mode);
+    sx=gm.mid.x*view.k+view.x;sy=gm.mid.y*view.k+view.y;
+  }
   ed.style.display='block';
   ed.style.left=(sx-75)+'px';ed.style.top=(sy-14)+'px';
   ed.value=obj.label||'';ed.focus();ed.select();
-  ed.onblur=()=>commitEditor(obj);
+  ed.onblur=()=>commitEditor(obj,type);
   ed.onkeydown=e=>{if(e.key==='Enter')ed.blur();if(e.key==='Escape'){ed.onblur=null;hideEditor();}};
 }
-function commitEditor(obj){obj.label=ed.value||obj.label;hideEditor();commit();renderAll();}
+function commitEditor(obj,type){obj.label=type==='edge'?ed.value:ed.value||obj.label;hideEditor();commit();renderAll();}
 function hideEditor(){ed.style.display='none';ed.onblur=null;}
-svg.addEventListener('dblclick',ev=>{
-  const ng=ev.target.closest('g.nodeg'),zg=ev.target.closest('g.zoneg'),eg=ev.target.closest('g.edge');
-  if(ng){const n=nodeById(ng.dataset.id);if(n)openEditor(n,'node');}
-  else if(zg){const z=zoneById(zg.dataset.id);if(z)openEditor(z,'zone');}
-  else if(eg){const e=edgeById(eg.dataset.id);if(e){e.label=e.label||'';openEditor(e,'edge');}}
-});
+/* A press redraws the canvas, so the browser never sees two clicks on one element.
+   Count presses on the same item instead, and open the box on release. */
+let lastPress=null,renameHit=null;
+function notePress(ev,type,id){
+  const now=performance.now();
+  const again=lastPress&&lastPress.type===type&&lastPress.id===id&&now-lastPress.t<450&&Math.hypot(ev.clientX-lastPress.x,ev.clientY-lastPress.y)<6;
+  const press={type,id,t:now,x:ev.clientX,y:ev.clientY};
+  renameHit=again?press:null;
+  lastPress=again?null:press;
+}
+function openRename(ev){
+  const h=renameHit;renameHit=null;
+  if(!h||Math.hypot(ev.clientX-h.x,ev.clientY-h.y)>=6)return;
+  const obj=(h.type==='node'?nodeById:h.type==='zone'?zoneById:edgeById)(h.id);
+  if(obj)openEditor(obj,h.type);
+}
 /* ===================== pointer interaction ===================== */
 svg.addEventListener('pointerdown',ev=>{
   svg.focus();
@@ -1125,6 +1138,10 @@ svg.addEventListener('pointerdown',ev=>{
   const ng=ev.target.closest('g.nodeg');
   const zg=ev.target.closest('g.zoneg');
   const egr=ev.target.closest('g.edge');
+  if(ng)notePress(ev,'node',ng.dataset.id);
+  else if(egr)notePress(ev,'edge',egr.dataset.id);
+  else if(zg)notePress(ev,'zone',zg.dataset.id);
+  else lastPress=renameHit=null;
   if(ng){
     select({type:'node',id:ng.dataset.id});
     const n=nodeById(ng.dataset.id);
@@ -1232,6 +1249,7 @@ window.addEventListener('pointerup',ev=>{
   panning=null;svg.classList.remove('panning');
   if(drag){if(drag.moved)commit();gU.innerHTML='';}
   drag=null;
+  openRename(ev);
 });
 /* ===================== wheel / keys ===================== */
 svg.addEventListener('wheel',ev=>{ev.preventDefault();zoomBy(ev.clientX,ev.clientY,ev.deltaY<0?1.12:0.89);},{passive:false});

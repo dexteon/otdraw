@@ -272,6 +272,18 @@ check('connect tool: click one shape, then another', () => {
   t.down(50, 30, { nodeg: 'n1' }); t.up(50, 30, { nodeg: 'n1' }); t.key('Escape');
   assert.strictEqual(t.run('connectFrom'), null);
 });
+check('rename box: opens on the shape that was double-clicked', () => {
+  const t = open(doc([node('n1', 100, 100), node('n2', 500, 100)], [edge('e1', 'n1', 'n2', { label: 'x' })]));
+  t.run('view={x:10,y:20,k:2}');
+  const twice = (x, y, o) => { for (let i = 0; i < 2; i++) { t.down(x, y, o); t.up(x, y, o); } };
+  twice(150, 130, { nodeg: 'n1' });
+  const e = t.get('#labelEditor');
+  assert.strictEqual(e.style.display, 'block');
+  assert.strictEqual(parseFloat(e.style.left) + 75, (100 + 52) * 2 + 10);
+  assert.strictEqual(parseFloat(e.style.top) + 14, (100 + 37) * 2 + 20);
+  twice(350, 137, { edge: 'e1' }); e.value = ''; e.onblur();
+  assert.strictEqual(t.run('state.edges[0].label'), '');
+});
 /* ---------- drawing and export ---------- */
 function lzwDecode(min, bytes) {
   const CLEAR = 1 << min, EOI = CLEAR + 1, out = []; let size = min + 1, dict = [], prev = null, acc = 0, bits = 0;
