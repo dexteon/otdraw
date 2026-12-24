@@ -14,6 +14,8 @@ jobs:
           node-version: 22
       - name: Config and CMDB ingest fixtures
         run: node test/run-tests.js
+      - name: Regression tests
+        run: node test/regressions.js
       - name: PlantUML parse and round trip
         run: node tests/test-puml.mjs
       - name: Install Playwright and Chromium
@@ -22,3 +24,5 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Parity audit
         run: node test/audit.mjs
+      - name: Browser regression tests
+        run: node test/browser-regressions.mjs

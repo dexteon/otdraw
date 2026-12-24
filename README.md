@@ -54,7 +54,9 @@ Drag palette shapes onto the canvas. Drag from a node's port to another node to 
 
 ```
 node test/run-tests.js    # fixture tests: config parsers, CMDB ingest
+node test/regressions.js  # regression tests: saving, ids, history, PlantUML, ingest
 node test/audit.mjs       # parity audit: zero-network, round-trips, GIF
+node test/browser-regressions.mjs   # exports, focus, reload in a real browser
 ```
 
 Playwright is a devDependency (audit harness only) — the app itself is a single HTML file with zero dependencies.

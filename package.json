@@ -4,8 +4,8 @@
   "description": "Zero-dependency single-file OT/ICS topology diagram editor",
   "private": true,
   "scripts": {
-    "test": "node test/run-tests.js",
-    "audit": "node test/audit.mjs"
+    "test": "node test/run-tests.js && node test/regressions.js && node tests/test-puml.mjs",
+    "audit": "node test/audit.mjs && node test/browser-regressions.mjs"
   },
   "devDependencies": {
     "playwright": "^1.62.0"
