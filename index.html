@@ -1421,17 +1421,6 @@ $('#pjExit').onclick=exitPresent;
 buildPalette();
 buildExamplesMenu();
 $('#gridRect').style.display='none';
-(function boot(){
-  let loaded=false;
-  try{
-    const raw=localStorage.getItem(LS_KEY);
-    if(raw){applyLoadedDoc(JSON.parse(raw));loaded=true;}
-  }catch(e){loaded=false;}
-  if(!loaded){applyLoadedDoc(JSON.parse(JSON.stringify(sampleState())));}
-  sel=null;hideProps();renderAll();
-  lastSnap=serialize();
-  requestAnimationFrame(()=>zoomFit());
-})();
 /* ===================== export module (Phase 2 plan 02-01) ===================== */
 const GIF_FRAMES=20, GIF_DELAY_CS=8;
 function exportLayerMarkup(layerEl,t){
@@ -3150,6 +3139,18 @@ function pumlRoundTrip(text){
   const labelsMatch=(a,b)=>a.length===b.length&&a.every(l=>b.includes(l));
   return{m1,m2,out,pass:m2.nodes.length===m1.nodes.length&&m2.edges.length===m1.edges.length&&m2.zones.length===m1.zones.length&&labelsMatch(m2.nodes.map(n=>n.label),m1.nodes.map(n=>n.label))};
 }
+/* startup runs last: drawing needs every constant above */
+(function boot(){
+  let loaded=false;
+  try{
+    const raw=localStorage.getItem(LS_KEY);
+    if(raw){applyLoadedDoc(JSON.parse(raw));loaded=true;}
+  }catch(e){loaded=false;}
+  if(!loaded){applyLoadedDoc(JSON.parse(JSON.stringify(sampleState())));}
+  sel=null;hideProps();renderAll();
+  lastSnap=serialize();
+  requestAnimationFrame(()=>zoomFit());
+})();
 </script>
 </body>
 </html>

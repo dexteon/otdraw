@@ -1,0 +1,58 @@
+// Regression tests from the December 2026 bug review. Each block names the fault it guards.
+const assert = require('assert');
+const { load } = require('./harness');
+
+let pass = 0, fail = 0;
+const only = process.argv[2];
+function check(name, fn) {
+  if (only && !name.startsWith(only)) return;
+  try { fn(); console.log('  PASS ' + name); pass++; }
+  catch (e) { console.log('  FAIL ' + name + ': ' + String(e.message).split('\n').slice(0, 6).join(' | ').slice(0, 300)); fail++; }
+}
+const node = (id, x, y, extra) => ({ id, type: 'server', x, y, label: id, color: '#38bdf8', meta: {}, fx: {}, ...extra });
+const edge = (id, a, b, extra) => ({ id, a, b, dash: 'solid', mode: 'straight', anim: false, label: '', ...extra });
+const zone = (id, x, y, w, h, extra) => ({ id, x, y, w, h, label: id, color: '#38bdf8', kind: 'zone', lanes: ['Lane 1'], orient: 'h', ...extra });
+const doc = (nodes, edges = [], zones = [], steps = []) => ({ nodes, edges, zones, journey: { steps } });
+const KEY = 'otdraw.doc.v1';
+const open = (d, o) => load({ storage: { [KEY]: JSON.stringify(d) }, ...o });
+const distinct = a => new Set(a).size === a.length;
+
+/* ---------- saved work ---------- */
+check('boot: a saved diagram with a sneakernet link opens again', () => {
+  const t = open(doc([node('n1', 0, 0), node('n2', 300, 0)], [edge('e1', 'n1', 'n2', { dash: 'sneakernet' })]));
+  assert.deepStrictEqual(t.json('state.nodes.map(n=>n.label)'), ['n1', 'n2']);
+  t.flush();
+  assert.strictEqual(JSON.parse(t.store.get(KEY)).nodes.length, 2);
+});
+/* ---------- undo history ---------- */
+/* ---------- ids ---------- */
+/* ---------- PlantUML panel ---------- */
+const rich = () => doc(
+  [node('n1', 100, 100, { type: 'firewall', label: 'fw-ind-01', color: '#f87171' }), node('n2', 300, 100, { type: 'hmi', label: 'Panel', meta: { note: '', 'a very long detail name here': 'v' } }), node('n3', 700, 400, { type: 'motor', label: 'M1 "north" <b> C:\\new' })],
+  [edge('e1', 'n1', 'n2', { dash: 'sneakernet', mode: 'curve', label: 'usb' }), edge('e2', 'n2', 'n3', { dash: 'dotted', mode: 'ortho', anim: true })],
+  [zone('z1', 60, 60, 420, 200, { color: '#fb923c' }), zone('z2', 600, 350, 400, 220, { kind: 'swimlane', lanes: ['A', 'B'], orient: 'v' })]);
+/* ---------- ingest ---------- */
+/* ---------- pointer and keys ---------- */
+/* ---------- drawing and export ---------- */
+function lzwDecode(min, bytes) {
+  const CLEAR = 1 << min, EOI = CLEAR + 1, out = []; let size = min + 1, dict = [], prev = null, acc = 0, bits = 0;
+  const reset = () => { dict = []; for (let i = 0; i < CLEAR; i++) dict[i] = [i]; dict[CLEAR] = dict[EOI] = null; size = min + 1; prev = null; };
+  reset();
+  for (const b of bytes) {
+    acc |= b << bits; bits += 8;
+    while (bits >= size) {
+      const code = acc & ((1 << size) - 1); acc >>= size; bits -= size;
+      if (code === CLEAR) { reset(); continue; }
+      if (code === EOI) return out;
+      const cur = code < dict.length ? dict[code] : (prev ? prev.concat(prev[0]) : null);
+      if (!cur) throw new Error('bad code ' + code);
+      for (const v of cur) out.push(v);
+      if (prev && dict.length < 4096) { dict.push(prev.concat(cur[0])); if (dict.length === (1 << size) && size < 12) size++; }
+      prev = cur;
+    }
+  }
+  throw new Error('no end code');
+}
+
+console.log('\n' + pass + ' passed, ' + fail + ' failed');
+process.exit(fail > 0 ? 1 : 0);
