@@ -1578,15 +1578,18 @@ async function exportSVG(){
 async function exportPNG(){
   if(nothingToExport())return;
   const svgStr=buildExportSVG();
-  const img=await svgToImage(svgStr);
+  let img;
+  try{img=await svgToImage(svgStr);}catch(e){console.warn('PNG export failed',e);toast('PNG export failed');return;}
   const b=exportBounds();
   const pad=70;
   const w=(b.maxX-b.minX)+pad*2,h=(b.maxY-b.minY)+pad*2;
   const c=document.createElement('canvas');
-  c.width=w*2;c.height=h*2;
-  const ctx=c.getContext('2d');ctx.scale(2,2);
-  ctx.drawImage(img,0,0);
-  c.toBlob(b2=>{download('network-diagram.png',b2);toast('PNG exported');},'image/png');
+  /* 2x, or less when the picture would pass the size a canvas can hold */
+  const s=Math.min(2,16000/w,16000/h,Math.sqrt(1.2e8/(w*h)));
+  c.width=Math.max(1,Math.round(w*s));c.height=Math.max(1,Math.round(h*s));
+  const ctx=c.getContext('2d');
+  ctx.drawImage(img,0,0,c.width,c.height);
+  c.toBlob(b2=>{if(!b2){toast('PNG export failed: the diagram is too large');return;}download('network-diagram.png',b2);toast('PNG exported');},'image/png');
 }
 /* GIF encoder */
 function medianCut(samples,nColors){
@@ -1684,8 +1687,8 @@ async function exportGIF(){
     sel=null;
     const b=exportBounds();const pad=70;
     const w=(b.maxX-b.minX)+pad*2,h=(b.maxY-b.minY)+pad*2;
-    const cap=Math.min(w,h,1600);
-    const fw=Math.round(w),fh=Math.round(h);
+    const s=Math.min(1,1600/Math.max(w,h));
+    const fw=Math.max(1,Math.round(w*s)),fh=Math.max(1,Math.round(h*s));
     const canvas=document.createElement('canvas');canvas.width=fw;canvas.height=fh;
     const ctx=canvas.getContext('2d');
     const frames=[];
@@ -1694,7 +1697,7 @@ async function exportGIF(){
       const svgStr=buildDiagramSVG(t);
       const img=await svgToImage(svgStr);
       ctx.fillStyle='#0b1120';ctx.fillRect(0,0,fw,fh);
-      ctx.drawImage(img,0,0);
+      ctx.drawImage(img,0,0,fw,fh);
       frames.push(ctx.getImageData(0,0,fw,fh));
       if(i%4===0)toast('GIF frame '+(i+1)+'/'+GIF_FRAMES);
       await tick();
