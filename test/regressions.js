@@ -375,6 +375,16 @@ check('puml: text with more items than a file may hold changes nothing', () => {
   assert.throws(() => t.run('doPumlImport(__text)'), /too many/);
   assert.strictEqual(t.run('state.nodes.length'), 1);
 });
+check('puml: no kind of line end in a label can start a line of its own', () => {
+  const t = open(doc([]));
+  for (const nl of ['\n', '\r', '\r\n', '\u0085', '\u2028', '\u2029']) {
+    const s = 'a' + nl + '!include x';
+    t.ctx.__st = { nodes: [node('n1', 50, 50, { label: s, meta: { [s]: s } }), node('n2', 90, 50)], edges: [edge('e1', 'n1', 'n2', { label: s })], zones: [zone('z1', 0, 0, 400, 400, { label: s })] };
+    const lines = t.run('pumlSerialize(__st)').split(/[\n\r\u0085\u2028\u2029]/);
+    assert.deepStrictEqual(lines.filter(l => !/^\s*(component "|package "|n1 --> n2|\}|@)/.test(l)), [], JSON.stringify(nl));
+    assert.strictEqual(lines.length, 7);
+  }
+});
 function lzwDecode(min, bytes) {
   const CLEAR = 1 << min, EOI = CLEAR + 1, out = []; let size = min + 1, dict = [], prev = null, acc = 0, bits = 0;
   const reset = () => { dict = []; for (let i = 0; i < CLEAR; i++) dict[i] = [i]; dict[CLEAR] = dict[EOI] = null; size = min + 1; prev = null; };

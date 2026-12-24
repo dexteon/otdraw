@@ -2511,7 +2511,7 @@ function pumlEsc(s){
   return String(s==null?'':s)
     .replace(/[\\"<]/g,c=>'<U+00'+c.charCodeAt(0).toString(16).toUpperCase()+'>')
     .replace(/\/'/g,'/<U+0027>')
-    .replace(/\r?\n/g,'\\n');
+    .replace(/\r\n|[\n\r\u0085\u2028\u2029]/g,'\\n');   /* every kind of line end, or the rest becomes a line of its own */
 }
 function pumlStereoType(s){
   const k=String(s||'').toLowerCase();
