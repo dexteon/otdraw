@@ -2477,12 +2477,16 @@ function parseArrow(line){
     if(s.startsWith('"'))return s.slice(1,-1);
     return s;
   };
+  /* A <-- B points at A: swap the ends, and turn the direction hint round with them */
+  const back=!!m[2]&&!m[7];
+  const FLIP={left:'right',right:'left',up:'down',down:'up'};
   return{
-    fromAlias:pumlSanitizeAlias(side(rawFrom)),
-    toAlias:pumlSanitizeAlias(side(rawTo)),
+    fromAlias:pumlSanitizeAlias(side(back?rawTo:rawFrom)),
+    toAlias:pumlSanitizeAlias(side(back?rawFrom:rawTo)),
+    hidden:/\bhidden\b/i.test(m[4]||''),
     label:pumlStripCreole(m[9]||''),
     style,
-    dir:m[5]||null,
+    dir:(back?FLIP[m[5]]:m[5])||null,
   };
 }
 function pumlParse(text){
@@ -2534,7 +2538,7 @@ function pumlParse(text){
   }
   function parseInnerLine(ln){
     const arrow=parseArrow(ln);
-    if(arrow){edges.push(arrow);return;}
+    if(arrow){if(!arrow.hidden)edges.push(arrow);return;}
     const decl=parseDeclaration(ln,stack);
     if(decl){
       if(decl.kind==='block'){pushZone(decl.label||decl.display||decl.alias,decl.alias);return;}
@@ -2573,6 +2577,7 @@ function pumlParse(text){
   for(const e of edges){
     e.a=resolveAlias(e.fromAlias);
     e.b=resolveAlias(e.toAlias);
+    for(const end of[e.a,e.b])if(!byAlias.has(end))warnings.push('link not drawn, "'+end+'" is not declared as a shape');
   }
   function resolveAlias(a){
     if(byAlias.has(a))return a;

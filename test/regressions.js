@@ -119,6 +119,18 @@ check('puml: block comments are skipped, and nothing after them is', () => {
   assert.deepStrictEqual(p.nodes.map(n => n.label), ['A', 'B']);
   assert.strictEqual(p.edges[0].label, "the 'main' link");
 });
+check('puml: a left-pointing arrow keeps its direction', () => {
+  const t = open(doc([]));
+  const p = t.json("pumlParse('component A\\ncomponent B\\nA <-- B : x\\nA <-down- B\\nA --> B').edges");
+  assert.deepStrictEqual(p.map(e => e.a + '>' + e.b), ['B>A', 'B>A', 'A>B']);
+  assert.strictEqual(p[1].dir, 'up');
+});
+check('puml: hidden links are not drawn and undeclared ends are reported', () => {
+  const t = open(doc([]));
+  const p = t.json("pumlParse('component A\\ncomponent B\\nA -[hidden]-> B\\nA --> Ghost')");
+  assert.ok(!p.edges.some(e => e.b === 'B'));
+  assert.ok(p.warnings.some(w => w.includes('Ghost')), JSON.stringify(p.warnings));
+});
 /* ---------- ingest ---------- */
 check('ingest: devices in different groups do not sit on top of each other', () => {
   const t = open(doc([]));
