@@ -2406,10 +2406,24 @@ function pumlSanitizeAlias(s){
 }
 function pumlStripCreole(s){
   return String(s||'')
-    .replace(/<[^>]*>/g,'')
+    .replace(/<(?!U\+[0-9A-F]{4}>)[^>]*>/gi,'')
     .replace(/\\n/g,' · ')
+    .replace(/\\"/g,'"')
     .replace(/\s+/g,' ')
-    .trim();
+    .trim()
+    .replace(/<U\+([0-9A-F]{4})>/gi,(_,h)=>String.fromCharCode(parseInt(h,16)));
+}
+/* text for a PlantUML label: characters that would end or change it become <U+....> codes */
+function pumlEsc(s){
+  return String(s==null?'':s)
+    .replace(/[\\"<]/g,c=>'<U+00'+c.charCodeAt(0).toString(16).toUpperCase()+'>')
+    .replace(/\/'/g,'/<U+0027>')
+    .replace(/\r?\n/g,'\\n');
+}
+function pumlStereoType(s){
+  const k=String(s||'').toLowerCase();
+  if(Object.hasOwn(PUML_STEREO_TYPE_MAP,k))return PUML_STEREO_TYPE_MAP[k];
+  return Object.hasOwn(TYPES,k)?k:null;
 }
 function normalizeLines(text){
   return String(text||'')
@@ -2537,7 +2551,7 @@ function pumlParse(text){
       return;
     }
     const al=pumlSanitizeAlias(alias||label);
-    const z={label,alias:al,children:[],parentAlias:stack.length?stack[stack.length-1].alias:null,nodes:[]};
+    const z={label:pumlStripCreole(label),alias:al,children:[],parentAlias:stack.length?stack[stack.length-1].alias:null,nodes:[]};
     zones.push(z);stack.push(z);
   }
   function parseInnerLine(ln){
@@ -2548,8 +2562,8 @@ function pumlParse(text){
       if(decl.kind==='block'){pushZone(decl.label||decl.display||decl.alias,decl.alias);return;}
       declCount++;
       /* type: stereotype map first, then keyword map, then label heuristic */
-      let type=null;
-      if(decl.stereotype&&PUML_STEREO_TYPE_MAP[decl.stereotype.toLowerCase()])type=PUML_STEREO_TYPE_MAP[decl.stereotype.toLowerCase()];
+      let type=pumlStereoType(decl.stereotype);
+      if(type){/* the stereotype decides */}
       else if(!decl.bracket&&PUML_STEREOTYPE_MAP[decl.keyword])type=PUML_STEREOTYPE_MAP[decl.keyword];
       if(!type)type=pumlGuessType(decl.display||decl.alias||'');
       const alias=pumlSanitizeAlias(decl.alias||decl.display||decl.keyword+declCount);
@@ -2564,7 +2578,7 @@ function pumlParse(text){
       const meta={pumlKind:decl.keyword};
       if(decl.stereotype)meta.stereotype=decl.stereotype;
       for(let pi=1;pi<parts.length;pi++){
-        const kv=parts[pi].match(/^([^:]{1,20}):\s*(.+)$/);
+        const kv=parts[pi].match(/^([^:]{1,40}):\s*(.+)$/);
         if(kv)meta[kv[1].trim()]=kv[2].trim();
         else labelParts.push(parts[pi]);
       }
@@ -3125,32 +3139,31 @@ function pumlSerialize(st){
   const L=[];
   L.push('@startuml');
   function nodeLabel(n){
-    let lbl=String(n.label).replace(/"/g,'\\"');
+    let lbl=pumlEsc(n.label);
     const details=Object.entries(n.meta||{}).filter(([k,v])=>v&&!HIDDEN_META_KEYS.has(k));
-    if(details.length)lbl+='\\n'+details.map(([k,v])=>k+': '+v).join('\\n');
+    if(details.length)lbl+='\\n'+details.map(([k,v])=>pumlEsc(k)+': '+pumlEsc(v)).join('\\n');
     return lbl;
   }
+  const nodeLine=n=>'component "'+nodeLabel(n)+'" as '+pumlSanitizeAlias(n.id)+(Object.hasOwn(TYPES,n.type)?' <<'+n.type+'>>':'');
   const seen=new Set();
   for(const z of st.zones){
     const za=pumlSanitizeAlias('z_'+z.id);
-    L.push('package "'+String(z.label).replace(/"/g,'\\"')+'" as '+za+' {');
+    L.push('package "'+pumlEsc(z.label)+'" as '+za+' {');
     for(const n of st.nodes){
       if(seen.has(n.id))continue;
       if(!inZone(n.x,n.y,z))continue;
       seen.add(n.id);
-      const inv=Object.entries(PUML_STEREOTYPE_MAP).find(([k,v])=>v===n.type);
-      L.push('  component "'+nodeLabel(n)+'" as '+pumlSanitizeAlias(n.id)+(inv?' <<'+inv[0]+'>>':''));
+      L.push('  '+nodeLine(n));
     }
     L.push('}');
   }
   for(const n of st.nodes){
     if(seen.has(n.id))continue;
-    const inv=Object.entries(PUML_STEREOTYPE_MAP).find(([k,v])=>v===n.type);
-    L.push('component "'+nodeLabel(n)+'" as '+pumlSanitizeAlias(n.id)+(inv?' <<'+inv[0]+'>>':''));
+    L.push(nodeLine(n));
   }
   for(const e of st.edges){
     const from=pumlSanitizeAlias(e.a),to=pumlSanitizeAlias(e.b);
-    const lab=e.label?': '+String(e.label).replace(/"/g,'\\"'):'';
+    const lab=e.label?': '+pumlEsc(e.label):'';
     if(e.dash==='dashed')L.push(from+' ..> '+to+(lab?' '+lab:''));
     else L.push(from+' --> '+to+(lab?' '+lab:''));
   }

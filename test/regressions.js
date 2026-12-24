@@ -113,6 +113,21 @@ const rich = () => doc(
   [node('n1', 100, 100, { type: 'firewall', label: 'fw-ind-01', color: '#f87171' }), node('n2', 300, 100, { type: 'hmi', label: 'Panel', meta: { note: '', 'a very long detail name here': 'v' } }), node('n3', 700, 400, { type: 'motor', label: 'M1 "north" <b> C:\\new' })],
   [edge('e1', 'n1', 'n2', { dash: 'sneakernet', mode: 'curve', label: 'usb' }), edge('e2', 'n2', 'n3', { dash: 'dotted', mode: 'ortho', anim: true })],
   [zone('z1', 60, 60, 420, 200, { color: '#fb923c' }), zone('z2', 600, 350, 400, 220, { kind: 'swimlane', lanes: ['A', 'B'], orient: 'v' })]);
+check('puml: exported types come back as the same types', () => {
+  const t = open(doc([]));
+  const bad = t.json("Object.keys(TYPES).filter(k=>pumlParse(pumlSerialize({nodes:[{id:'n1',type:k,x:0,y:0,label:'thing',meta:{}}],edges:[],zones:[]})).nodes[0].type!==k)");
+  assert.deepStrictEqual(bad, []);
+});
+check('puml: special characters in labels survive export and import', () => {
+  const t = open(doc([]));
+  for (const label of ['say "hi"', 'C:\\new\\x', 'Level <3> up', "the 'main' link", 'two\nlines', 'x {']) {
+    const st = { nodes: [node('n1', 50, 50, { label }), node('n2', 90, 50)], edges: [edge('e1', 'n1', 'n2', { label })], zones: [zone('z1', 0, 0, 400, 400, { label })] };
+    t.ctx.__st = st; const p = t.json('pumlParse(pumlSerialize(__st))');
+    const want = label.replace('\n', ' · ');
+    assert.deepStrictEqual([p.zones.length, p.nodes.length, p.edges.length], [1, 2, 1], label);
+    assert.strictEqual(p.nodes[0].label, want); assert.strictEqual(p.edges[0].label, want); assert.strictEqual(p.zones[0].label, want);
+  }
+});
 check('puml: block comments are skipped, and nothing after them is', () => {
   const t = open(doc([]));
   const p = t.json(JSON.stringify("/' one line '/\ncomponent A\n/' many\ncomponent Hidden\n'/\ncomponent B\n' plain comment\nA --> B : the 'main' link").replace(/^/, 'pumlParse(') + ')');
@@ -142,6 +157,10 @@ check('puml: names that start with a directive word are not dropped', () => {
   const t = open(doc([]));
   const p = t.json("pumlParse('component X as title_srv\\ncomponent Y\\ntitle_srv --> Y\\ntitle My plan')");
   assert.strictEqual(p.edges.length, 1); assert.strictEqual(p.warnings.length, 0);
+});
+check('puml: odd stereotype names do not break the shape type', () => {
+  const t = open(doc([]));
+  assert.strictEqual(t.run("typeof pumlParse('component X <<constructor>>').nodes[0].type"), 'string');
 });
 /* ---------- ingest ---------- */
 check('ingest: devices in different groups do not sit on top of each other', () => {
